@@ -30,6 +30,8 @@ typedef struct {
     uint16_t actor_instances_count;
     uint16_t trigger_instances_count;
 
+    uint16_t timeline_clip_count;
+
     uint8_t camera_count;
     uint8_t light_count;
 } SceneFileHeader;
