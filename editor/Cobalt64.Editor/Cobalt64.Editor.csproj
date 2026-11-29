@@ -25,4 +25,21 @@
     <ItemGroup>
         <InternalsVisibleTo Include="Cobalt64Editor.Tests" />
     </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Templates\**\*.tpl" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="sdk\include\cobalt64\" />
+      <Folder Include="sdk\lib\" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="sdk\**\*">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+    </ItemGroup>
+
 </Project>

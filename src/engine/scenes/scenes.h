@@ -15,6 +15,8 @@
 #include <t3d/t3dmodel.h>
 #include <stdbool.h>
 
+#define COBALT_NO_BEHAVIOR 0xFFFF
+
 /** Holds count data for each component. Used to initialize core component pools. */
 typedef struct {
     uint16_t object_count; // Also used for the matrix count (since all objects have a type of transform)
