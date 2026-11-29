@@ -34,7 +34,10 @@ typedef struct {
 
     uint8_t culling_mask;
     bool enabled;
-    uint8_t _padding;
+
+    // Whether to force the camera's horizon to level with the world.
+    // Ignores rolling/tilting from the camera's (or any of its parents) own rotation.
+    bool lock_up;
 } Camera; // 36 bytes
 
 Camera* camera_get_main(void);

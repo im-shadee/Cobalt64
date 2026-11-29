@@ -14,7 +14,7 @@
  */
 #include "actors.h"
 #include "camera.h"
-#include "config.h"
+#include "config_data.h"
 #include "memory.h"
 #include "models.h"
 #include "object.h"
@@ -85,7 +85,7 @@ void scene_free_models(void) {
 
 bool scene_init(void) {
     // Open the scenes file from ROM
-    FILE* file = fopen(SCENE_DATA_PATH, "rb");
+    FILE* file = fopen(g_cobalt_conf.scene_data_path, "rb");
     if (!file) return false;
 
     // Read the total number of scenes from the scene_header
@@ -119,7 +119,7 @@ bool scene_try_load(const uint16_t index) {
     engine_mem_reset_scene(); // Unload the previous scene actors
     camera_set_main(0); // Reset main camera to 0
 
-    FILE* file = fopen(SCENE_DATA_PATH, "rb");
+    FILE* file = fopen(g_cobalt_conf.scene_data_path, "rb");
     if (!file) return false;
 
     // Direct lookup from persistent RAM table
@@ -143,6 +143,33 @@ ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx) {
         }
     }
     return NULL;
+}
+
+#pragma endregion
+
+#pragma region Transform Helpers
+
+bool scene_trf_world_dirty(uint16_t transform_idx) {
+    // Tree-walk on transform parents until we find one that is dirty
+    while (transform_idx != COBALT_INVALID_BEHAVIOR_INDEX)
+    {
+        Transform* current = &scene_transforms[transform_idx];
+        if (current->is_dirty) return true;
+        transform_idx = current->hierarchy_tree.parent_idx;
+    }
+    return false; // The initial transform has no dirty parents, is not dirty itself, so it is not dirty
+}
+
+void scene_sync_dirty_transforms(void) {
+    // Propagate local [is_dirty] flags (including ancestors) into persistent [update_matrix] flags
+    for (int i = 0; i < scene_header.transform_count; i++) {
+        if (transform_is_world_dirty(i)) scene_transforms[i].update_matrix = true;
+    }
+
+    // Clear all frame-scoped [is_dirty] triggers
+    for (int i = 0; i < scene_header.transform_count; i++) {
+        scene_transforms[i].is_dirty = false;
+    }
 }
 
 #pragma endregion

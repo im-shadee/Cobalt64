@@ -9,7 +9,7 @@
 #include "scenes.h"
 #include <assert.h>
 #include <stdint.h>
-#include <t3d/t3d.h>
+#include <t3d/t3d.h> // T3DViewport
 
 uint8_t camera_main_idx = 0;
 
@@ -94,19 +94,35 @@ void camera_update(const Camera* cam, T3DViewport* vp) {
 
     camera_set_mode(cam, vp); // Set projection mode
 
-    // Extract world position & forward direction from the camera's FP matrix
-    const T3DMat4FP* cam_mtx = &scene_matrices[cam->matrix_idx];
+    uint16_t obj_idx = cam->matrix_idx; // Grab the object index from the matrix index (1:1 arrays)
+    T3DMat4FP* cam_mtx = &scene_matrices[obj_idx];
 
-    T3DVec3 cam_pos, cam_forward;
+    // If the camera is dynamic and dirty (or its parent moved), rebuild its matrix now
+    if (!obj_is_static(&scene_objs[obj_idx])) {
+        Transform* tr = &scene_transforms[obj_idx];
+        if (tr->update_matrix) {
+            mtx_update(cam_mtx, obj_idx);
+            tr->update_matrix = false;
+        }
+    }
+
+    // Extract world position, forward & up directions from the camera's FP matrix
+    C64Vector3 cam_pos, cam_forward, cam_up;
     mtx_get_position(cam_mtx, &cam_pos);
     mtx_get_forward(cam_mtx, &cam_forward);
 
-    T3DVec3 cam_target = {{
+    if (cam->lock_up) {
+        cam_up = COBALT_VEC3_UP;
+    } 
+    else {
+        mtx_get_up(cam_mtx, &cam_up);
+    }
+
+    C64Vector3 cam_target = {{
         cam_pos.x + cam_forward.x,
         cam_pos.y + cam_forward.y,
         cam_pos.z + cam_forward.z
     }};
-    T3DVec3 cam_up = {{ 0.0f, 1.0f, 0.0f }}; // Set up as +Y
 
     t3d_viewport_look_at(vp, &cam_pos, &cam_target, &cam_up);
 }

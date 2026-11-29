@@ -1,7 +1,6 @@
-#ifndef DEBUG_H
-#define DEBUG_H
+#ifndef COBALT64_DEBUG_H
+#define COBALT64_DEBUG_H
 
-#include <libdragon.h>
 #include <stdbool.h>
 
 #ifdef DEBUG
@@ -19,7 +18,7 @@ void dbg_frame_end(void);
 #define DBG_OVERLAY_FREE() dbg_overlay_free()
 #define DBG_DRAW() dbg_overlay_draw()
 #define DBG_FRAME_END() dbg_frame_end()
-#else
+#else // DEBUG
 #define INIT_DEBUG() ((void)0)
 #define PRINT_LOG(fmt, ...) ((void)0)
 #define dbg_show_inputs(on) ((void)0)
@@ -32,4 +31,4 @@ void dbg_frame_end(void);
 #define DBG_FRAME_END() ((void)0)
 #endif // DEBUG
 
-#endif // DEBUG_H
+#endif // COBALT64_DEBUG_H
