@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 #ifdef DEBUG
-#include "config.h"
-#include "debug.h"
-#include "inputs.h"
+#include "config_data.h"
+#include "cobalt_debug.h"
 #include <display.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -49,7 +48,6 @@ void dbg_overlay_free(void) {
 
 void dbg_overlay_draw(void) {
     int w = display_get_width();
-    // int h = display_get_height();
     if (show_mem) rdpq_text_print(NULL, FONT_ID_DEBUG, w - (int)strlen(mem_str) * CHAR_WIDTH - 10, 10, mem_str);
     if (show_fps) rdpq_text_print(NULL, FONT_ID_DEBUG, w - (int)strlen(fps_str) * CHAR_WIDTH - 10, 20, fps_str);
 }
@@ -70,13 +68,15 @@ void dbg_frame_end(void) {
         uint32_t total_used = static_used + st.used; // Compute total active memory in exact bytes
 
         // Calculate percentage against TARGET_MEM_BYTES
-        int pct = TARGET_MEM_BYTES > 0 ? (int)((total_used * 100LL) / TARGET_MEM_BYTES) : 0;
+        int pct = g_cobalt_conf.target_mem_bytes > 0 
+            ? (int)((total_used * 100LL) / g_cobalt_conf.target_mem_bytes) 
+            : 0;
 
         // Print exact byte counts without division
         snprintf(mem_str, sizeof(mem_str), "MEM: %d%% (%lu/%lu B)", 
             pct, 
             (unsigned long)total_used, 
-            (unsigned long)TARGET_MEM_BYTES
+            (unsigned long)g_cobalt_conf.target_mem_bytes
         );
 
         last_mem_ticks = now;

@@ -5,13 +5,12 @@
 #include "actors.h"
 #include "config_data.h"
 #include "cobalt_math.h"
-#include "debug.h"
+#include "cobalt_debug.h"
 #include "layers.h"
 #include "models.h"
 #include "object.h"
 #include "scenes.h"
 #include "startup.h"
-#include "trig.h"
 #include "transform.h"
 #include <assert.h>
 #include <libdragon.h>
@@ -36,27 +35,26 @@ void scene_draw_models(uint8_t culling_mask) {
         ModelInstance* md_instance = &scene_model_data[i];
         if (!md_instance->enabled) continue; // Skip if the component is disabled
 
-        Object* o = &scene_objs[md_instance->obj_index];
+        uint16_t obj_idx = md_instance->obj_index;
+        Object* o = &scene_objs[obj_idx];
         if (!obj_should_render(o)) continue; // Skip if the object is disabled, free or destroyed
         if ((culling_mask & (1 << o->layer)) == 0) continue; // Skip if this object's render_layer is culled by camera
 
         // Get the shared model and the object's matrix to pass to hand for drawing
         T3DModel* md_shared = scene_shared_models[md_instance->model_index];
-        T3DMat4FP* md_render_mtx = &scene_matrices[md_instance->obj_index];
+        T3DMat4FP* md_render_mtx = &scene_matrices[obj_idx];
 
         if (!obj_is_static(o)) {
-            Transform* tr = &scene_transforms[md_instance->obj_index];
+            Transform* tr = &scene_transforms[obj_idx];
 
-            // Recompute the render matrix if the object's transform is dirty
-            if (tr->is_dirty){
-                mtx_update(md_render_mtx, tr->position, tr->rotation, tr->scale, tr->shear);
+            if (tr->update_matrix) {
+                mtx_update(md_render_mtx, obj_idx);
                 data_cache_hit_writeback(md_render_mtx, sizeof(T3DMat4FP));
-                tr->is_dirty = false;
+                tr->update_matrix = false;
             }
         }
 
-        draw_model(md_render_mtx, md_shared, 
-            md_instance->base_color, md_instance->shade_color);   
+        draw_model(md_render_mtx, md_shared, md_instance->base_color, md_instance->shade_color);   
     }
 }
 
@@ -192,9 +190,15 @@ void libdragon_setup(void) {
 
 void engine_init(void) {
     libdragon_setup(); // Libdragon init
+
+    // Initialize engine memory arena
+    if (!engine_mem_init()) {
+        // Handle out-of-memory error (e.g., if user requested 8MB on a 4MB console)
+        assertf(false, "Out of memory during engine boot!");
+    }
+
     init_trig_table(); // Initialize trig.h sine table
     DBG_OVERLAY_INIT(); // Debug components
-    engine_mem_init(); // Initialize engine memory arena
     scene_init(); // Initialize scene header
 }
 
@@ -216,6 +220,7 @@ void engine_run(void) {
 
         joypad_poll(); // Poll for inputs first
         actors_update(delta_time); // Update actors
+        scene_sync_dirty_transforms(); // Sync all transforms
         
         rdpq_attach(display_get(), &depth);
 
@@ -228,8 +233,7 @@ void engine_run(void) {
         // Update camera
         Camera* main = camera_get_main();
         uint8_t mask = main ? main->culling_mask : RENDER_MASK_ALL;
-
-        if (main) camera_update(camera_get_main(), &viewport);
+        if (main) camera_update(main, &viewport);
         
         graphics_start_drawing(mask);
         DBG_DRAW(); // Draw debug overlay in debug builds if enabled
@@ -240,6 +244,4 @@ void engine_run(void) {
 
         DBG_FRAME_END(); // Mark the frame as ended for the profiler
     }
-
-    surface_free(&depth);
 }

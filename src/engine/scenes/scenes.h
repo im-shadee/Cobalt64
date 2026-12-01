@@ -7,19 +7,18 @@
 
 #include "actors.h"
 #include "camera.h"
-#include "model_instance.h"
+#include "models.h"
 #include "lights.h"
 #include "object.h"
 #include "transform.h"
-#include <t3d/t3d.h>
-#include <t3d/t3dmodel.h>
 #include <stdbool.h>
 
-#define COBALT_NO_BEHAVIOR 0xFFFF
+#define COBALT_INVALID_BEHAVIOR_INDEX 0xFFFF
 
 /** Holds count data for each component. Used to initialize core component pools. */
 typedef struct {
     uint16_t object_count; // Also used for the matrix count (since all objects have a type of transform)
+    uint16_t dynamic_objects_offset; // Position at which baked objects end and dynamic objects start
     uint16_t transform_count;
 
     uint16_t model_instances_count;
@@ -65,7 +64,13 @@ bool scene_try_load(const uint16_t index);
  * 
  * remarks: This performs an O(n) linear scan. Use with caution in high-frequency loops.
  */
-ActorInstance* find_actor_instance_by_obj_idx(uint16_t obj_idx);
+ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx);
+
+#pragma endregion
+
+#pragma region Transform Helpers
+
+void scene_sync_dirty_transforms(void); // TODO: Move to internals
 
 #pragma endregion
 

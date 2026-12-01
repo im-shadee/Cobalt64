@@ -2,14 +2,16 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#include "config.h"
+#include "config_data.h"
 #include "memory.h"
+#include <malloc.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 typedef struct {
-    uint8_t global_buffer[GLOBAL_DATA_MEM];
-    uint8_t scene_buffer[SCENE_DATA_MEM];
+    uint8_t* global_buffer;
+    uint8_t* scene_buffer;
 
     uint32_t global_offset;
     uint32_t scene_offset;
@@ -17,15 +19,31 @@ typedef struct {
 
 EngineMemory g_engine_memory;
 
-void engine_mem_init(void) {
+bool engine_mem_init(void) {
     g_engine_memory.global_offset = 0;
     g_engine_memory.scene_offset = 0;
+
+    // Ensure the global buffer size itself is 16-byte aligned so scene_buffer also starts aligned
+    uint32_t aligned_global_size = (g_cobalt_conf.global_data_mem + 15u) & ~15u;
+    uint32_t total_size = aligned_global_size + g_cobalt_conf.scene_data_mem;
+
+    // Sanity check against physical RAM reported by libdragon
+    if (total_size >= get_memory_size()) return false;
+
+    // Allocate one contiguous, 16-byte aligned block from libdragon's heap at boot
+    uint8_t* base_pool = (uint8_t*)memalign(16, total_size);
+    if (!base_pool) return false;
+
+    g_engine_memory.global_buffer = base_pool;
+    g_engine_memory.scene_buffer  = base_pool + aligned_global_size;
+
+    return true;
 }
 
 void* engine_mem_global_alloc(uint32_t size) {
     size = (size + 15u) & ~15u; // 16-byte alignment matching cache line and DMA
 
-    if (g_engine_memory.global_offset + size > GLOBAL_DATA_MEM) {
+    if (g_engine_memory.global_offset + size > g_cobalt_conf.global_data_mem) {
         return NULL; // Out of memory
     }
 
@@ -38,7 +56,7 @@ void* engine_mem_global_alloc(uint32_t size) {
 void* engine_mem_scene_alloc(uint32_t size) {
     size = (size + 15u) & ~15u; // 16-byte alignment matching cache line and DMA
 
-    if (g_engine_memory.scene_offset + size > SCENE_DATA_MEM) {
+    if (g_engine_memory.scene_offset + size > g_cobalt_conf.scene_data_mem) {
         return NULL; // Out of memory
     }
 
