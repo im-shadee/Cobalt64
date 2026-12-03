@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
+#include "billboard.h"
 #include "cobalt_math.h"
 #include "scenes.h"
 #include "transform.h"
@@ -23,7 +24,7 @@ void init_trig_table(void) {
 
 C64Vector2 c64_vec2_normalize(const C64Vector2 u) {
     float mag_sqr = c64_vec2_magnitude_squared(u);
-    if (mag_sqr == 0.0f) return COBALT_VEC2_ZERO();
+    if (mag_sqr == 0.0f) return COBALT_VEC2_ZERO;
 
     // Use square root to get real magnitude for normalization
     float inv_mag = 1.0f / sqrtf(mag_sqr); 
@@ -74,7 +75,6 @@ C64Vector3 c64_quat_to_euler_deg(const C64Quat q) {
     }};
 }
 
-
 #pragma endregion
 
 #pragma region Matrices
@@ -117,15 +117,74 @@ void mtx_build_trs(T3DMat4* out, const T3DVec3 pos, const T3DQuat rot, const T3D
     }};
 }
 
-void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx) {
+void mtx_apply_billboard(T3DMat4* world, billboard_flags_t mode, C64Vector3 scale) {
+    C64Vector3 obj_pos = {{ world->m[3][0], world->m[3][1], world->m[3][2] }};
+    C64Vector3 forward;
+    t3d_vec3_diff(&forward, &g_active_cam_state.pos, &obj_pos);
+
+    // If only a single axis is enabled, project `forward` onto the plane perpendicular to that axis
+    billboard_flags_t axes = mode & BILLBOARD_ALL_AXES;
+    switch (axes) {
+        case BILLBOARD_AXIS_X: forward.x = 0.0f; break;
+        case BILLBOARD_AXIS_Y: forward.y = 0.0f; break;
+        case BILLBOARD_AXIS_Z: forward.z = 0.0f; break;
+        default: break;
+    }
+
+    if (t3d_vec3_len2(&forward) < 0.0001f) return;
+    t3d_vec3_norm(&forward);
+
+    // Use camera's rolled Up only if Z-axis rotation is allowed; otherwise keep world Up
+    C64Vector3 ref_up = (mode & BILLBOARD_AXIS_Z) ? g_active_cam_state.up : COBALT_VEC3_UP;
+
+    C64Vector3 right;
+    t3d_vec3_cross(&right, &ref_up, &forward);
+
+    if (t3d_vec3_len2(&right) < 0.0001f) return; // Guard against looking straight down ref_up
+    t3d_vec3_norm(&right);
+
+    C64Vector3 up;
+    t3d_vec3_cross(&up, &forward, &right);
+
+    // Write scaled basis rows into world matrix (preserving world->m[3] translation)
+    world->m[0][0] = right.x * scale.x;
+    world->m[0][1] = right.y * scale.x;
+    world->m[0][2] = right.z * scale.x;
+    world->m[0][3] = 0.0f;
+    world->m[1][0] = up.x * scale.y;
+    world->m[1][1] = up.y * scale.y;
+    world->m[1][2] = up.z * scale.y;
+    world->m[1][3] = 0.0f;
+    world->m[2][0] = forward.x * scale.z;
+    world->m[2][1] = forward.y * scale.z;
+    world->m[2][2] = forward.z * scale.z;
+    world->m[2][3] = 0.0f;
+}
+
+void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx, billboard_flags_t billboard_mode) {
     T3DMat4 world;
-    const Transform* tr = &scene_transforms[transform_idx];
+    const Transform* tr = get_transform(transform_idx);
+    uint16_t parent_idx = tr->hierarchy_tree.parent_idx;
+    
+    // Fast path for unparented billboards (skips quaternion->matrix & scale sqrtfs)
+    if (billboard_mode != BILLBOARD_NONE && parent_idx == COBALT_INVALID_BEHAVIOR_INDEX) {
+        world = (T3DMat4){.m = {
+            {tr->scale.x, 0.0f, 0.0f, 0.0f},
+            {0.0f, tr->scale.y, 0.0f, 0.0f},
+            {0.0f, 0.0f, tr->scale.z, 0.0f},
+            {tr->position.x, tr->position.y, tr->position.z, 1.0f}
+        }};
+
+        mtx_apply_billboard(&world, billboard_mode, tr->scale);
+        t3d_mat4_to_fixed(mtx, &world);
+        return;
+    }
+
     mtx_build_trs(&world, tr->position, tr->rotation, tr->scale, tr->shear);
 
-    uint16_t parent_idx = tr->hierarchy_tree.parent_idx;
     while (parent_idx != COBALT_INVALID_BEHAVIOR_INDEX) {
         T3DMat4 parent_local, tmp;
-        const Transform* p_tr = &scene_transforms[parent_idx];
+        const Transform* p_tr = get_transform(parent_idx);
         mtx_build_trs(&parent_local, p_tr->position, p_tr->rotation, p_tr->scale, p_tr->shear);
 
         // Write into `tmp` first so `t3d_mat4_mul` never reads and writes `world` simultaneously
@@ -133,6 +192,15 @@ void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx) {
         world = tmp;
 
         parent_idx = p_tr->hierarchy_tree.parent_idx;
+    }
+
+    if (billboard_mode != BILLBOARD_NONE) {
+        C64Vector3 r0 = {{ world.m[0][0], world.m[0][1], world.m[0][2] }};
+        C64Vector3 r1 = {{ world.m[1][0], world.m[1][1], world.m[1][2] }};
+        C64Vector3 r2 = {{ world.m[2][0], world.m[2][1], world.m[2][2] }};
+        C64Vector3 world_scale = {{ t3d_vec3_len(&r0), t3d_vec3_len(&r1), t3d_vec3_len(&r2) }};
+
+        mtx_apply_billboard(&world, billboard_mode, world_scale);
     }
 
     t3d_mat4_to_fixed(mtx, &world);

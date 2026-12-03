@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <libdragon.h>
 
 #define FONT_ID_DEBUG 1
 #define CHAR_WIDTH 6

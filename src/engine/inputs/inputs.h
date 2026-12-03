@@ -6,7 +6,7 @@
 #define INPUTS_H
 
 #include <stdbool.h>
-#include "math/cobalt_math.h"
+#include "cobalt_math.h"
 
 #define JOY_DRIFT_THRESHOLD 30
 #define JOY_MAX_STICK_MAGNITUDE 80.0f

@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <libdragon.h>
 
 typedef struct {
     uint8_t* global_buffer;

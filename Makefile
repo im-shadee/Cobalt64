@@ -16,8 +16,10 @@ export PATH := $(N64_INST)/bin:$(PATH)
 include $(N64_INST)/include/n64.mk
 include $(N64_INST)/include/t3d.mk
 
+DEBUG_OPT ?= -O2
+
 ifeq ($(DEBUG),1)
-N64_CFLAGS += -DDEBUG -g -O0
+N64_CFLAGS += -DDEBUG -g $(DEBUG_OPT)
 else
 N64_CFLAGS += -O2
 endif
@@ -59,7 +61,6 @@ filesystem/%.wav64: $(ASSETS_DIR)/%.wav
 
 # Targets
 all: $(ROM_NAME).z64
-	@python3 tools/n64crc.py $(ROM_NAME).z64
 
 # '| filesystem' to ensure the filesystem directory exists before mkdfs runs
 $(BUILD_DIR)/$(ROM_NAME).dfs: $(ASSETS_CONV) | filesystem
@@ -78,7 +79,7 @@ debug:
 clean:
 	rm -rf $(BUILD_DIR) $(BUILD_DIR)_debug filesystem $(ROM_NAME).z64 $(ROM_NAME)_debug.z64
 
-run_debug: $(ROM_NAME)_debug.z64
+run_debug: debug
 	ares $(ROM_NAME)_debug.z64
 
 run: $(ROM_NAME).z64
