@@ -9,8 +9,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <t3d/t3dmath.h>
+#include "billboard.h"
 
 #define FP16_TO_FLOAT 0.000015258789f
+#define FP10_2_TO_FLOAT 0.25f
 
 #pragma region Trigonometry
 
@@ -52,7 +54,7 @@ static inline int16_t fixed_sin(uint16_t angle) {
 static inline int16_t fixed_cos(uint16_t angle) { return fixed_sin(angle + TRIG_90_DEG_BAM); }
 
 /** Zero-LUT, branch-minimal atan2f (~0.28 deg max error, 100% in FPU registers) */
-static inline float fast_atan2f(float y, float x) {
+static inline float c64_fast_atan2f(float y, float x) {
     float ax = fabsf(x);
     float ay = fabsf(y);
     float a = (ax < ay) ? (ax / (ay + 1e-12f)) : (ay / (ax + 1e-12f));
@@ -67,10 +69,10 @@ static inline float fast_atan2f(float y, float x) {
 }
 
 /** Fast asin(x) using fast_atan2f: asin(x) = atan2(x, sqrt(1 - x^2)) */
-static inline float fast_asinf(float x) {
+static inline float c64_fast_asinf(float x) {
     if (x >= 1.0f) return 1.57079632f;
     if (x <= -1.0f) return -1.57079632f;
-    return fast_atan2f(x, sqrtf(1.0f - x * x));
+    return c64_fast_atan2f(x, sqrtf(1.0f - x * x));
 }
 
 void init_trig_table(void);
@@ -80,7 +82,7 @@ void init_trig_table(void);
 #pragma region Vectors
 
 typedef union {
-    struct { x, y; };
+    struct { float x, y; };
     float raw[2];
 } C64Vector2; // 8 bytes
 
@@ -160,7 +162,7 @@ C64Vector3 c64_quat_to_euler_deg(const C64Quat q);
  * Computes a TRSS matrix (floating-point) for a dynamic object in the world.
  * Recursively walks up the transform's hierarchy tree to compute parent/children transformations.
  */
-void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx);
+void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx, billboard_flags_t billboard_mode);
 
 static inline void mtx_get_position(const T3DMat4FP* mtx, T3DVec3* out) {
     const T3DVec4FP* row = &mtx->m[3];

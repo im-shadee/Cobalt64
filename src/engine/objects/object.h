@@ -2,9 +2,10 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#ifndef OBJ_H
-#define OBJ_H
+#ifndef COBALT64_OBJECT_H
+#define COBALT64_OBJECT_H
 
+#include "billboard.h"
 #include "layers.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -28,14 +29,18 @@ typedef struct {
             /*0x04*/ uint8_t visible : 1; // Whether this object is visible (rendered by the graphics pipeline)
             /*0x08*/ uint8_t destroy : 1; // Whether this object is pending destruction
             /*0x10*/ uint8_t free : 1; // Whether this object is free, i.e. a free slot in the object pool
-            /*0x18*/ uint8_t is_static : 1; // Whether this object is static (no transform)
-            uint8_t unused : 2;
+            /*0x20*/ uint8_t is_static : 1; // Whether this object is static (no transform)
+            /*0x40*/ uint8_t no_cull : 1; // Whether to bypass frustrum culling.
+            uint8_t unused_ : 1;
         };
     } flags; // 1 byte
 
     render_layer_t layer; // Rendering layer of this object
     object_tags_t tag; // Tag of this object
-    uint8_t padding; // Extra byte for padding
+
+    // Engine-optimized billboarding mode for objects.
+    // Only applies if the object has a renderable component, that is a sprite or a model.
+    billboard_flags_t billboard_mode;
 } Object; // 4 bytes
 
 _Static_assert(sizeof(Object) == 4, "Object must be 4 bytes");
@@ -70,34 +75,27 @@ static inline void obj_set_visible(Object* o, bool value) { o->flags.visible = v
  * 
  * remarks: An object is "active" if it is locally active and its hierarchy path is active.
  */
-static inline bool obj_is_active(Object* o) { 
+static inline bool obj_is_active(const Object* o) { 
     return o->flags.active_self && o->flags.active_in_hierarchy; 
 }
 
-/** 
- * Checks whether the object is visible.
- * @return 1 if visible, 0 otherwise.
- */
-static inline bool obj_is_visible(Object* o) { return o->flags.visible; }
+/** Checks whether the object is visible. */
+static inline bool obj_is_visible(const Object* o) { return o->flags.visible; }
 
-/** 
- * Checks whether the object is pending destruction.
- * @return 1 if destroyed, 0 otherwise.
- */
-static inline bool obj_is_destroyed(Object* o) { return o->flags.destroy; }
+/** Checks whether the object is pending destruction. */
+static inline bool obj_is_destroyed(const Object* o) { return o->flags.destroy; }
 
-/** 
- * Checks whether the object is static.
- * @return 1 if static, 0 otherwise.
- */
-static inline bool obj_is_static(Object* o) { return o->flags.is_static; }
+/** Checks whether the object is static. */
+static inline bool obj_is_static(const Object* o) { return o->flags.is_static; }
 
-/**
- * Checks whether an object should render this frame.
- * @return 1 if true, 0 otherwise.
- */
-static inline bool obj_should_render(Object* o) { 
+/** Checks whether an object should render this frame. */
+static inline bool obj_should_render(const Object* o) { 
     return obj_is_active(o) && o->flags.visible && !o->flags.free && !o->flags.destroy; 
 }
 
-#endif // OBJ_H
+/** Checks whether the object's render layer is excluded by the camera's culling mask. */
+static inline bool obj_is_culled(const Object* o, render_layer_t culling_mask) {
+    return !(culling_mask & (1 << o->layer));
+}
+
+#endif // COBALT64_OBJECT_H

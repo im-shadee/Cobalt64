@@ -7,7 +7,8 @@
 
 #include "actors.h"
 #include "camera.h"
-#include "models.h"
+#include "cobalt_models.h"
+#include "cobalt_sprite.h"
 #include "lights.h"
 #include "object.h"
 #include "transform.h"
@@ -18,11 +19,14 @@
 /** Holds count data for each component. Used to initialize core component pools. */
 typedef struct {
     uint16_t object_count; // Also used for the matrix count (since all objects have a type of transform)
-    uint16_t dynamic_objects_offset; // Position at which baked objects end and dynamic objects start
     uint16_t transform_count;
 
     uint16_t model_instances_count;
     uint16_t shared_model_count;
+    uint16_t material_instances_count;
+
+    uint16_t sprite_instances_count;
+    uint16_t shared_texture_count;
     
     uint16_t mesh_collider_count;
     uint16_t aabb_collider_count;
@@ -38,14 +42,16 @@ extern SceneFileHeader scene_header;
 extern AmbientLight scene_ambient;
 
 extern Object* scene_objs;
-extern Transform* scene_transforms;
 extern T3DMat4FP* scene_matrices;
 
 extern LightSource* scene_lights;
 extern Camera* scene_cameras;
 
 extern T3DModel** scene_shared_models;
-extern ModelInstance* scene_model_data;
+extern ModelInstance* scene_model_instances;
+extern MaterialInstance* scene_material_data;
+extern SpriteInstance* scene_sprites;
+extern Texture2D** scene_shared_textures;
 
 extern ActorInstance* scene_actor_instances;
 extern TriggerActorInstance* scene_trigger_instances;
@@ -71,6 +77,9 @@ ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx);
 #pragma region Transform Helpers
 
 void scene_sync_dirty_transforms(void); // TODO: Move to internals
+Transform* get_transform_from_object(uint16_t obj_idx);
+Transform* get_transform(uint16_t transform_idx);
+uint16_t get_object_idx_from_transform(uint16_t transform_idx);
 
 #pragma endregion
 

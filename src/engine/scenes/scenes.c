@@ -12,16 +12,11 @@
  * We load the scene using an index (the "ID" part of the index entries)
  * Then we grab the data blob for this scene and parse it into the memory arena.
  */
-#include "actors.h"
-#include "camera.h"
 #include "config_data.h"
 #include "memory.h"
-#include "models.h"
-#include "object.h"
 #include "scenes.h"
 #include "transform.h"
-#include <stdint.h>
-#include <stdbool.h>
+#include <assert.h>
 #include <stdio.h>
 
 /** Maps a scene index to its data location in the scenes file. */
@@ -44,7 +39,10 @@ LightSource* scene_lights = NULL;
 Camera* scene_cameras = NULL;
 
 T3DModel** scene_shared_models = NULL;
-ModelInstance* scene_model_data = NULL;
+ModelInstance* scene_model_instances = NULL;
+MaterialInstance* scene_material_data = NULL;
+SpriteInstance* scene_sprites = NULL;
+Texture2D** scene_shared_textures = NULL;
 
 ActorInstance* scene_actor_instances = NULL;
 TriggerActorInstance* scene_trigger_instances = NULL;
@@ -118,6 +116,7 @@ bool scene_try_load(const uint16_t index) {
     scene_free_models(); // Free all models before resetting the memory arena
     engine_mem_reset_scene(); // Unload the previous scene actors
     camera_set_main(0); // Reset main camera to 0
+    c64_spr_reset(); // Dirty sprites sorting
 
     FILE* file = fopen(g_cobalt_conf.scene_data_path, "rb");
     if (!file) return false;
@@ -170,6 +169,23 @@ void scene_sync_dirty_transforms(void) {
     for (int i = 0; i < scene_header.transform_count; i++) {
         scene_transforms[i].is_dirty = false;
     }
+}
+
+Transform* get_transform_from_object(uint16_t obj_idx) {
+    // NOTE: dynamic object indexes are offset by the number of static objects compared to the transform pool
+    const uint16_t baked_obj_count = scene_header.object_count - scene_header.transform_count;
+    assert(obj_idx >= baked_obj_count && obj_idx < scene_header.object_count);
+    return &scene_transforms[obj_idx - baked_obj_count];
+}
+
+Transform* get_transform(uint16_t transform_idx) {
+    return &scene_transforms[transform_idx];
+}
+
+uint16_t get_object_idx_from_transform(uint16_t transform_idx) {
+    const uint16_t baked_obj_count = scene_header.object_count - scene_header.transform_count;
+    assert(transform_idx < scene_header.transform_count);
+    return transform_idx + baked_obj_count;
 }
 
 #pragma endregion

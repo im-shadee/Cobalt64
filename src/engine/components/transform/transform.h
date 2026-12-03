@@ -49,4 +49,7 @@ void transform_set_scale(Transform* tr, const C64Vector3 scale);
 /** Sets the shear vector of a transform and marks it as dirty. */
 void transform_set_shear(Transform* tr, const C64Vector3 shear);
 
+/** Checks whether this transform or any ancestor in its hierarchy is locally dirty. */
+bool transform_is_world_dirty(uint16_t transform_idx);
+
 #endif // TRANSFORM_H

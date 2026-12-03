@@ -2,7 +2,7 @@
 #define LAYERS_H
 
 #define RENDER_MASK_NONE 0x00
-#define RENDER_MASK_ALL  0xFF
+#define RENDER_MASK_ALL 0xFF
 
 // Packed ensures the enum only takes up 1 byte in memory
 typedef enum __attribute__((packed)) {
@@ -22,7 +22,7 @@ typedef enum __attribute__((packed)) {
     /*0x20*/ LIGHT_LAYER_5 = 1 << 5,
     /*0x40*/ LIGHT_LAYER_6 = 1 << 6,
     /*0x80*/ LIGHT_LAYER_7 = 1 << 7,
-    LIGHT_LAYER_ALL  = 0xFF
+    LIGHT_LAYER_ALL = 0xFF
 } light_layer_t;
 
 #endif // LAYERS_H
