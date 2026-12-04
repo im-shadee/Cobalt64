@@ -25,11 +25,13 @@ typedef struct {
     uint32_t file_offset; // Exact byte offset where the scene data begins
 } SceneIndexEntry; // 8 bytes
 
-SceneFileHeader scene_header;
-AmbientLight scene_ambient = COLOR_WHITE;
-
 SceneIndexEntry* scene_index_table = NULL;
 uint16_t scene_count = 0;
+
+SceneFileHeader g_scene_header;
+SkyboxInstance g_scene_skybox;
+FogConfig g_scene_fog;
+AmbientLight g_scene_ambient = COLOR_WHITE;
 
 Object* scene_objs = NULL;
 Transform* scene_transforms = NULL;
@@ -52,31 +54,31 @@ uint8_t* scene_actor_data_blob = NULL;
 
 bool try_parse_scene_data(FILE* container) {
     // Read the scene_header from the current position
-    if (fread(&scene_header, sizeof(SceneFileHeader), 1, container) != 1) {
+    if (fread(&g_scene_header, sizeof(SceneFileHeader), 1, container) != 1) {
         return false; // Failed to read scene scene_header
     }
 
     // Reserve memory for each core component (TODO: complete with types)
-    scene_objs = (Object*)engine_mem_scene_alloc(scene_header.object_count * sizeof(Object));
-    scene_transforms = (Transform*)engine_mem_scene_alloc(scene_header.transform_count * sizeof(Transform));
+    scene_objs = (Object*)engine_mem_scene_alloc(g_scene_header.object_count * sizeof(Object));
+    scene_transforms = (Transform*)engine_mem_scene_alloc(g_scene_header.transform_count * sizeof(Transform));
 
     if (!scene_objs || !scene_transforms) {
         return false; // Out of scene memory
     }
 
     // Stream raw component data straight from disk/ROM into the arena buffers
-    if (scene_header.transform_count > 0) {
-        fread(scene_transforms, sizeof(Transform), scene_header.transform_count, container);
+    if (g_scene_header.transform_count > 0) {
+        fread(scene_transforms, sizeof(Transform), g_scene_header.transform_count, container);
     }
-    if (scene_header.object_count > 0) {
-        fread(scene_objs, sizeof(Object), scene_header.object_count, container);
+    if (g_scene_header.object_count > 0) {
+        fread(scene_objs, sizeof(Object), g_scene_header.object_count, container);
     }
 
     return true;
 }
 
 void scene_free_models(void) {
-    for (int i = 0; i < scene_header.shared_model_count; i++) {
+    for (int i = 0; i < g_scene_header.shared_model_count; i++) {
         t3d_model_free(scene_shared_models[i]);
     }
 }
@@ -117,6 +119,7 @@ bool scene_try_load(const uint16_t index) {
     engine_mem_reset_scene(); // Unload the previous scene actors
     camera_set_main(0); // Reset main camera to 0
     c64_spr_reset(); // Dirty sprites sorting
+    lights_reset();
 
     FILE* file = fopen(g_cobalt_conf.scene_data_path, "rb");
     if (!file) return false;
@@ -136,7 +139,7 @@ bool scene_try_load(const uint16_t index) {
 // TODO: Make searches in both persistent/scene objects and make a persistent component manager. 
 // Also split scene functions into multiple headers
 ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx) {
-    for (uint16_t i = 0; i < scene_header.actor_instances_count; i++) {
+    for (uint16_t i = 0; i < g_scene_header.actor_instances_count; i++) {
         if (scene_actor_instances[i].obj_idx == obj_idx) {
             return &scene_actor_instances[i];
         }
@@ -161,20 +164,20 @@ bool scene_trf_world_dirty(uint16_t transform_idx) {
 
 void scene_sync_dirty_transforms(void) {
     // Propagate local [is_dirty] flags (including ancestors) into persistent [update_matrix] flags
-    for (int i = 0; i < scene_header.transform_count; i++) {
+    for (int i = 0; i < g_scene_header.transform_count; i++) {
         if (transform_is_world_dirty(i)) scene_transforms[i].update_matrix = true;
     }
 
     // Clear all frame-scoped [is_dirty] triggers
-    for (int i = 0; i < scene_header.transform_count; i++) {
+    for (int i = 0; i < g_scene_header.transform_count; i++) {
         scene_transforms[i].is_dirty = false;
     }
 }
 
 Transform* get_transform_from_object(uint16_t obj_idx) {
     // NOTE: dynamic object indexes are offset by the number of static objects compared to the transform pool
-    const uint16_t baked_obj_count = scene_header.object_count - scene_header.transform_count;
-    assert(obj_idx >= baked_obj_count && obj_idx < scene_header.object_count);
+    const uint16_t baked_obj_count = g_scene_header.object_count - g_scene_header.transform_count;
+    assert(obj_idx >= baked_obj_count && obj_idx < g_scene_header.object_count);
     return &scene_transforms[obj_idx - baked_obj_count];
 }
 
@@ -183,8 +186,8 @@ Transform* get_transform(uint16_t transform_idx) {
 }
 
 uint16_t get_object_idx_from_transform(uint16_t transform_idx) {
-    const uint16_t baked_obj_count = scene_header.object_count - scene_header.transform_count;
-    assert(transform_idx < scene_header.transform_count);
+    const uint16_t baked_obj_count = g_scene_header.object_count - g_scene_header.transform_count;
+    assert(transform_idx < g_scene_header.transform_count);
     return transform_idx + baked_obj_count;
 }
 

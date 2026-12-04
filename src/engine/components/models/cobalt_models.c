@@ -100,7 +100,7 @@ void draw_model(T3DMat4FP* mtx, T3DModel* md_shared, const MaterialInstance* mat
 }
 
 void c64_md_draw_models(uint8_t culling_mask) {
-    for (int i = 0; i < scene_header.model_instances_count; i++) {
+    for (int i = 0; i < g_scene_header.model_instances_count; i++) {
         ModelInstance* md_inst = &scene_model_instances[i];
         if (!md_inst->flags.enabled) continue; // Do not render disabled model components
 
@@ -126,6 +126,9 @@ void c64_md_draw_models(uint8_t culling_mask) {
             // Reject objects whose bounding sphere lies completely outside the active camera's view
             if (!camera_sphere_in_frustum(world_pos, 2.0f)) continue; // TODO: Replace 2 with actual model radius
         }
+
+        // Apply fog if enabled and if this model is affected by fog
+        if (g_scene_fog.enabled) t3d_fog_set_enabled(md_inst->flags.receive_fog);
 
         const MaterialInstance* material = (md_inst->material_index != COBALT_INVALID_BEHAVIOR_INDEX)
             ? &scene_material_data[md_inst->material_index]

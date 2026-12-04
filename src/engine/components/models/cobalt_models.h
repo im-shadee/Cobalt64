@@ -40,7 +40,8 @@ typedef struct  {
         uint8_t bits;
         struct {
             uint8_t enabled : 1; // Whether to render the model.
-            uint8_t unused_ : 7;
+            uint8_t receive_fog : 1; // Whether the model is affected by scene fog.
+            uint8_t unused_ : 6;
         };
     } flags;
 

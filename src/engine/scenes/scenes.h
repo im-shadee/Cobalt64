@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#ifndef SCENES_H
-#define SCENES_H
+#ifndef COBALT64_SCENES_H
+#define COBALT64_SCENES_H
 
 #include "actors.h"
 #include "camera.h"
@@ -38,8 +38,10 @@ typedef struct {
     uint8_t light_count;
 } SceneFileHeader;
 
-extern SceneFileHeader scene_header;
-extern AmbientLight scene_ambient;
+extern SceneFileHeader g_scene_header;
+extern SkyboxInstance g_scene_skybox;
+extern FogConfig g_scene_fog;
+extern AmbientLight g_scene_ambient;
 
 extern Object* scene_objs;
 extern T3DMat4FP* scene_matrices;

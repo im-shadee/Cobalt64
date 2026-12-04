@@ -26,7 +26,8 @@ typedef struct {
             uint8_t enabled : 1; // Whether to render the sprite.
             uint8_t is_ui : 1; // Whether the sprite instance is used a UI (no world scaling).
             uint8_t wrap_uv : 1; // Whether to allow UV wrapping/scrolling or crop.
-            uint8_t unused_ : 3;
+            uint8_t receive_fog : 1; // Whether the sprite is affected by scene fog (only for non-UI sprites).
+            uint8_t unused_ : 2;
         };
     } flags;
 
@@ -36,9 +37,7 @@ typedef struct {
 } SpriteInstance; // 8 bytes
 
 void sprite_set_sort_order(SpriteInstance* sp, int8_t order);
-
 void c64_spr_draw_sprites(const Camera* cam, T3DViewport* vp);
-
 void c64_spr_reset(void);
 
 #endif // COBALT64_SPRITE_H
