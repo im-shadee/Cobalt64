@@ -31,12 +31,30 @@ typedef Color8 AmbientLight; // 8 bytes
 typedef struct {
     float size;
     Color8 light_color;
-    uint16_t matrix_idx;
+    uint16_t obj_idx;
     uint16_t _padding;
     light_source_type_t type;
     light_layer_t light_layer_mask;
     bool enabled;
     bool ignoreNormals;
 } LightSource; // 16 bytes
+
+/**
+ * Scene-wide hardware distance fog configuration.
+ * Controls the RDP fog color register and the RSP/Tiny3D linear vertex fog
+ * interpolation range between `near` and `far` world units from the camera.
+ */
+typedef struct {
+    Color8 fog_color; // Fog RGBA color
+    float near; // Distance where the fog starts
+    float far; // Distance where the fog ends
+    bool enabled; // Global fog toggle for this scene
+    uint8_t padding_[3];
+} FogConfig;
+
+void setup_lights(void);
+void lights_update_dynamic(void);
+void lights_reset(void);
+void fog_apply(void);
 
 #endif // LIGHTS_H

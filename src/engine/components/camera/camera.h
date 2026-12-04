@@ -8,6 +8,7 @@
 #include "color.h"
 #include "rect.h"
 #include "cobalt_math.h"
+#include "cobalt_models.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <t3d/t3d.h>
@@ -24,6 +25,13 @@ typedef enum __attribute__((packed)) {
 } cam_clear_flags_t;
 
 typedef struct {
+    T3DMat4FP render_matrix;
+    MaterialInstance material; // Modifiable color tint, UV offset, etc.
+    T3DModel* sky_mesh; // Shared raw geo asset.
+    float scale;
+} SkyboxInstance; // 96 bytes
+
+typedef struct {
     C64Vector3 pos;
     C64Vector3 up;
     C64Vector3 right;
@@ -35,7 +43,7 @@ typedef struct {
     Rect viewport;
     float exposure, fov, near, far;
     Color8 background_color;
-    uint16_t matrix_idx;
+    uint16_t obj_idx;
     
     cam_clear_flags_t clear_flags;
     cam_projection_mode_t projection;
@@ -72,7 +80,7 @@ void camera_set_main(uint8_t idx);
  */
 void camera_update(const Camera* cam, T3DViewport* vp);
 
-void camera_handle_flags(const Camera* cam);
+void camera_handle_flags(const Camera* cam, const C64Vector3* pos);
 
 /**
  * Tests whether a 3D bounding sphere lies within the active camera's view frustum.

@@ -6,7 +6,9 @@
 #include "cobalt_math.h"
 #include "cobalt_models.h"
 #include "draw_helpers_internal.h"
+#include "color.h"
 #include "scenes.h"
+#include "config_data.h"
 
 bool sprites_sort_dirty = true;
 
@@ -32,6 +34,19 @@ void sprite_get_anchor_pivot(anchor_t anchor, float w, float h, float* cx, float
     }
 }
 
+Color8 sprite_apply_fog_tint(Color8 base, float fog_t) {
+    if (fog_t <= 0.0f) return base;
+    if (fog_t >= 1.0f) fog_t = 1.0f;
+
+    Color8 fog = g_scene_fog.fog_color;
+    return (Color8){ .channels = {
+        .r = (uint8_t)((float)base.channels.r + ((float)fog.channels.r - (float)base.channels.r) * fog_t),
+        .g = (uint8_t)((float)base.channels.g + ((float)fog.channels.g - (float)base.channels.g) * fog_t),
+        .b = (uint8_t)((float)base.channels.b + ((float)fog.channels.b - (float)base.channels.b) * fog_t),
+        .a = base.channels.a // Keep sprite's original alpha intact
+    }};
+}
+
 bool sprite_is_transformed(const SpriteInstance* sp, float scale_x, float scale_y) {
     return sp->flags.flip_x 
         || sp->flags.flip_y
@@ -40,35 +55,50 @@ bool sprite_is_transformed(const SpriteInstance* sp, float scale_x, float scale_
         || scale_y != 1.0f;
 }
 
-bool sprite_needs_standard_mode(const SpriteInstance* sp, const MaterialInstance* mat, float scale_x, float scale_y) {
+bool sprite_needs_standard_mode(const SpriteInstance* sp, const MaterialInstance* mat, float scale_x, float scale_y, float fog_t) {
     // Only stay on fast copy mode if untinted, raw TEX combiner, and 1:1 unflipped
     bool has_custom_comb = mat->combiner != COBALT_NO_COMB_OVERRIDE && mat->combiner != RDPQ_COMBINER_TEX;
     bool has_tint = mat->base_color.raw != 0xFFFFFFFF || mat->shade_color.raw != 0x00000000;
     
-    return has_custom_comb || has_tint || sprite_is_transformed(sp, scale_x, scale_y);
+    return (fog_t > 0.0f) 
+        || has_custom_comb 
+        || has_tint 
+        || sprite_is_transformed(sp, scale_x, scale_y);
 }
 
-void sprite_configure_rdp(const SpriteInstance* sp, const MaterialInstance* mat, float scale_x, float scale_y) {
-    if (!sprite_needs_standard_mode(sp, mat, scale_x, scale_y)) {
+void sprite_configure_rdp(const SpriteInstance* sp, const MaterialInstance* mat, float scale_x, float scale_y, float fog_t) {
+    if (!sprite_needs_standard_mode(sp, mat, scale_x, scale_y, fog_t)) {
         rdpq_set_mode_copy(true);
         return;
     }
 
     rdpq_set_mode_standard();
-    rdpq_mode_dithering(mat->dither_mode);
     
+    rdpq_dither_t dither = (mat->dither_mode != COBALT_NO_DITHER_OVERRIDE)
+        ? (rdpq_dither_t)mat->dither_mode
+        : g_cobalt_conf.dither_mode;
+    rdpq_mode_dithering(dither);
+    
+    // If fog is active on a raw TEX combiner, upgrade to TEX_FLAT so PRIM carries the fog tint
     rdpq_combiner_t comb = (mat->combiner != COBALT_NO_COMB_OVERRIDE)
         ? mat->combiner
         : RDPQ_COMBINER_TEX;
+        
+    if (fog_t > 0.0f && comb == RDPQ_COMBINER_TEX) {
+        comb = RDPQ_COMBINER_TEX_FLAT;
+    }
+    Color8 final_prim = sprite_apply_fog_tint(mat->base_color, fog_t);
+    Color8 final_env  = sprite_apply_fog_tint(mat->shade_color, fog_t);
 
     rdpq_mode_combiner(comb);
-    rdpq_set_prim_color(mat->base_color.lc);
-    rdpq_set_env_color(mat->shade_color.lc);
+    rdpq_set_prim_color(final_prim.lc);
+    rdpq_set_env_color(final_env.lc);
 
     if (mat->base_color.channels.a < 255) {
         rdpq_mode_alphacompare(0);
         rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
-    } else {
+    } 
+    else {
         rdpq_mode_blender(0);
         rdpq_mode_alphacompare(1);
     }
@@ -95,6 +125,7 @@ void sprite_draw(const SpriteInstance* sp, const Object* o, uint16_t obj_idx, co
     float screen_x, screen_y;
     float final_sx = scale.x;
     float final_sy = scale.y;
+    float fog_t = 0.0f;
 
     if (sp->flags.is_ui) {
         screen_x = pos.x;
@@ -112,6 +143,15 @@ void sprite_draw(const SpriteInstance* sp, const Object* o, uint16_t obj_idx, co
 
         // Guard against near-zero Z right on the camera eye plane
         if (view_pos.z <= 0.001f) return;
+
+        // Compute linear fog factor [0..1] if enabled on both scene and sprite
+        if (sp->flags.receive_fog && g_scene_fog.enabled && view_pos.z > g_scene_fog.near) {
+            float fog_range = g_scene_fog.far - g_scene_fog.near;
+            if (fog_range > 0.001f) {
+                fog_t = (view_pos.z - g_scene_fog.near) / fog_range;
+                if (fog_t > 1.0f) fog_t = 1.0f;
+            }
+        }
 
         screen_x = view_pos.x;
         screen_y = view_pos.y;
@@ -137,9 +177,9 @@ void sprite_draw(const SpriteInstance* sp, const Object* o, uint16_t obj_idx, co
     }
 
     // Compute pivot and configure RDP state
-    float cx, cy = 0.0f;
+    float cx = 0.0f, cy = 0.0f;
     sprite_get_anchor_pivot(sp->anchor, (float)tex->width, (float)tex->height, &cx, &cy);
-    sprite_configure_rdp(sp, mat, final_sx, final_sy);
+    sprite_configure_rdp(sp, mat, final_sx, final_sy, fog_t);
 
     float s0 = (float)mat->uv_offset_x * FP10_2_TO_FLOAT;
     float t0 = (float)mat->uv_offset_y * FP10_2_TO_FLOAT;
@@ -194,7 +234,7 @@ void sort_sprites_by_priority(uint16_t count) {
 }
 
 void c64_spr_draw_sprites(const Camera* cam, T3DViewport* vp) {
-    uint16_t count = scene_header.sprite_instances_count;
+    uint16_t count = g_scene_header.sprite_instances_count;
     if (count == 0) return;
 
     // Re-sort sprite componentes when sort_order has changed (insertion sort)

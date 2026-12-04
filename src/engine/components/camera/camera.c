@@ -16,22 +16,22 @@ float min_cos_sq = 0.0f;
 ActiveCameraState g_active_cam_state;
 
 Camera* camera_get_main(void) {
-    if (scene_header.camera_count == 0) {
+    if (g_scene_header.camera_count == 0) {
         return NULL;
     }
 
     // Check cached main camera first
-    if (camera_main_idx < scene_header.camera_count) {
+    if (camera_main_idx < g_scene_header.camera_count) {
         Camera* cam = &scene_cameras[camera_main_idx];
-        if (cam->enabled && obj_is_active(&scene_objs[cam->matrix_idx])) {
+        if (cam->enabled && obj_is_active(&scene_objs[cam->obj_idx])) {
             return cam;
         }
     }
 
     // Find the first active and enabled camera and update the cache
-    for (int i = 0; i < scene_header.camera_count; i++) {
+    for (int i = 0; i < g_scene_header.camera_count; i++) {
         Camera* cam = &scene_cameras[i];
-        if (cam->enabled && obj_is_active(&scene_objs[cam->matrix_idx])) {
+        if (cam->enabled && obj_is_active(&scene_objs[cam->obj_idx])) {
             camera_main_idx = i;
             return cam;
         }
@@ -41,7 +41,7 @@ Camera* camera_get_main(void) {
 }
 
 void camera_set_main(uint8_t idx) {
-    if (idx < scene_header.camera_count) camera_main_idx = idx;
+    if (idx < g_scene_header.camera_count) camera_main_idx = idx;
 }
 
 void camera_update_fov_cache(float fov_deg, float aspect) {
@@ -79,18 +79,53 @@ void camera_set_mode(const Camera* cam, T3DViewport* vp) {
     }
 }
 
-void camera_handle_flags(const Camera* cam) {
+void camera_draw_background_solid(Color8 color) {
+    t3d_screen_clear_color(color.lc);
+    t3d_screen_clear_depth();
+}
+
+void camera_draw_skybox(const C64Vector3* cam_pos) {
+    // Build the matrix (scale + camera position translation)
+    T3DMat4 temp;
+    t3d_mat4_identity(&temp);
+    t3d_mat4_scale(&temp, g_scene_skybox.scale, g_scene_skybox.scale, g_scene_skybox.scale);
+    
+    temp.m[3][0] = cam_pos->x;
+    temp.m[3][1] = cam_pos->y;
+    temp.m[3][2] = cam_pos->z;
+
+    // Convert to fixed-point matrix for the RSP
+    t3d_mat4_to_fixed((T3DMat4FP*)&g_scene_skybox.render_matrix, &temp);
+
+    // Push matrix and configure render state via rdpq
+    t3d_matrix_push((T3DMat4FP*)&g_scene_skybox.render_matrix);
+
+    rdpq_set_mode_standard();
+    rdpq_mode_zbuf(true, false); // Test depth, disable writing so world geometry draws over it
+    t3d_model_draw(g_scene_skybox.sky_mesh); // Draw the shared T3DModel asset
+
+    // Restore depth writing and pop transformation matrix
+    rdpq_mode_zbuf(true, true);
+    t3d_matrix_pop(1);
+}
+
+void camera_handle_flags(const Camera* cam, const C64Vector3* pos) {
     assert(cam);
 
     switch (cam->clear_flags) {
         case CAM_BACKGROUND_SOLID:
-            t3d_screen_clear_color(cam->background_color.lc);
-            t3d_screen_clear_depth();
+            camera_draw_background_solid(cam->background_color);
             break;
 
         case CAM_BACKGROUND_SKYBOX:
-            t3d_screen_clear_depth();
-            // skybox_draw(&viewport);
+            if (g_scene_skybox.sky_mesh) {
+                t3d_screen_clear_depth();
+                camera_draw_skybox(pos);
+                break;
+            }
+            
+            // If no skybox mesh is defined, draw the background color
+            camera_draw_background_solid(cam->background_color);
             break;
 
         case CAM_BACKGROUND_OVERLAY:
@@ -135,7 +170,7 @@ void camera_update(const Camera* cam, T3DViewport* vp) {
 
     camera_set_mode(cam, vp); // Set projection mode & update FOV culling cache
 
-    uint16_t obj_idx = cam->matrix_idx; // Grab the object index from the matrix index (1:1 arrays)
+    uint16_t obj_idx = cam->obj_idx; // Grab the object index from the matrix index (1:1 arrays)
     T3DMat4FP* cam_mtx = &scene_matrices[obj_idx];
 
     static uint16_t last_cam_obj_idx = 0xFFFF;

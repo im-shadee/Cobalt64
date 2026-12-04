@@ -9,10 +9,10 @@
 #include "cobalt_models.h"
 #include "cobalt_sprite.h"
 #include "layers.h"
+#include "lights.h"
 #include "object.h"
 #include "scenes.h"
 #include "startup.h"
-#include "transform.h"
 #include <assert.h>
 #include <libdragon.h>
 #include <stdbool.h>
@@ -24,39 +24,15 @@ void graphics_start_drawing(const Camera* cam, T3DViewport* vp) {
     uint8_t culling_mask = cam ? cam->culling_mask : RENDER_MASK_ALL;
 
     rdpq_mode_push();
+    lights_update_dynamic();
+    fog_apply();
     c64_md_draw_models(culling_mask);
     c64_spr_draw_sprites(cam, vp);
     rdpq_mode_pop();
 }
 
-void setup_lights(void) {
-    // Setup ambient light
-    t3d_light_set_ambient(scene_ambient.color);
-
-    // Setup direction/points lights
-    t3d_light_set_count(scene_header.light_count);
-
-    for (int i = 0; i < scene_header.light_count; i++) {
-        LightSource* light = &scene_lights[i];
-
-        // TODO: Derive position/direction from transform
-        switch (light->type) {
-            case LIGHT_TYPE_DIRECTIONAL:
-                t3d_light_set_directional(i, light->light_color.color, &(T3DVec3){{0.0f, 1.0f, 0.0f}});
-                break;
-            
-            case LIGHT_TYPE_POINT:
-                t3d_light_set_point(i, light->light_color.color, &(T3DVec3){{0.0f, 0.0f, 0.0f}}, light->size, light->ignoreNormals);
-                break;
-
-            default:
-                break;
-        }
-    }
-}
-
 void actors_on_add() {
-    for (int i = 0; i < scene_header.actor_instances_count; i++) {
+    for (int i = 0; i < g_scene_header.actor_instances_count; i++) {
         ActorInstance* instance = &scene_actor_instances[i];
 
         // Skip inactive/free slots
@@ -72,7 +48,7 @@ void actors_on_add() {
 }
 
 void actors_on_destroy() {
-    for (int i = 0; i < scene_header.actor_instances_count; i++) {
+    for (int i = 0; i < g_scene_header.actor_instances_count; i++) {
         ActorInstance* instance = &scene_actor_instances[i];
 
         if (!obj_is_destroyed(&scene_objs[instance->obj_idx])) continue;
@@ -87,7 +63,7 @@ void actors_on_destroy() {
 }
 
 void actors_start() {
-    for (int i = 0; i < scene_header.actor_instances_count; i++) {
+    for (int i = 0; i < g_scene_header.actor_instances_count; i++) {
         ActorInstance* instance = &scene_actor_instances[i];
 
         // Skip inactive/free slots
@@ -103,7 +79,7 @@ void actors_start() {
 }
 
 void actors_update(float dt) {
-    for (int i = 0; i < scene_header.actor_instances_count; i++) {
+    for (int i = 0; i < g_scene_header.actor_instances_count; i++) {
         ActorInstance* instance = &scene_actor_instances[i];
 
         // Skip inactive/free slots
@@ -195,8 +171,8 @@ void engine_run(void) {
         // Update camera and clear buffers according to camera flags
         Camera* cam_main = camera_get_main();
         if (cam_main) {
-            camera_handle_flags(cam_main);
             camera_update(cam_main, &viewport);
+            camera_handle_flags(cam_main, &g_active_cam_state.pos);
         } 
         else {
             t3d_screen_clear_color(RGBA32(0x20, 0x30, 0x60, 0xFF));
