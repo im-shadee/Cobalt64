@@ -10,6 +10,7 @@
 #include "character_controller.h"
 #include "cobalt_models.h"
 #include "cobalt_sprite.h"
+#include "cobalt_collider.h"
 #include "lights.h"
 #include "object.h"
 #include "rigidbody.h"
@@ -33,6 +34,8 @@ typedef struct {
 
     uint8_t rb_count;
     uint8_t cc_count;
+    
+    uint16_t collider_count;
     
     uint16_t actor_instances_count;
 
@@ -60,6 +63,8 @@ extern Texture2D** scene_shared_textures;
 extern Rigidbody* scene_rigidbodies;
 extern CharacterController* scene_char_controllers;
 
+extern Collider* scene_colliders;
+
 extern ActorInstance* scene_actor_instances;
 extern TriggerActorInstance* scene_trigger_instances;
 extern uint8_t* scene_actor_data_blob;
@@ -84,9 +89,15 @@ ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx);
 #pragma region Transform Helpers
 
 void scene_sync_dirty_transforms(void); // TODO: Move to internals
-Transform* get_transform_from_object(uint16_t obj_idx);
-Transform* get_transform(uint16_t transform_idx);
-uint16_t get_object_idx_from_transform(uint16_t transform_idx);
+Transform* get_transform_from_object(uint16_t obj_idx); // Public
+Transform* get_transform(uint16_t transform_idx); // Public
+uint16_t get_object_idx_from_transform(uint16_t transform_idx); // Public
+
+#pragma endregion
+
+#pragma region Collider Helpers
+
+void scene_colliders_sync_dirty(void); // TODO: Move to internals
 
 #pragma endregion
 

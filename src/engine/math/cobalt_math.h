@@ -166,7 +166,8 @@ C64Vector3 c64_quat_to_euler_deg(const C64Quat q);
  * Computes a TRSS matrix (floating-point) for a dynamic object in the world.
  * Recursively walks up the transform's hierarchy tree to compute parent/children transformations.
  */
-void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx, billboard_flags_t billboard_mode);
+void mtx_update(T3DMat4FP* mtx, uint16_t obj_idx, billboard_flags_t billboard_mode);
+void mtx_build_world(T3DMat4* out_world, uint16_t obj_idx, billboard_flags_t billboard_mode);
 
 static inline void mtx_get_position(const T3DMat4FP* mtx, T3DVec3* out) {
     const T3DVec4FP* row = &mtx->m[3];

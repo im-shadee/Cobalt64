@@ -152,6 +152,10 @@ void engine_run(void) {
     
     // Start pass
     actors_start(); // TODO: Handle what happens when objects/components aren't active at this state
+
+    scene_sync_dirty_transforms(); // Propagate any is_dirty changes made in on_add/start into update_matrix
+    scene_colliders_sync_dirty(); // Compute initial world min/max before frame 1
+    
     setup_lights();
 
     surface_t depth = surface_alloc(FMT_RGBA16, display_get_width(), display_get_height()); // Allocate Z-buffer in memory
@@ -183,6 +187,7 @@ void engine_run(void) {
         }
 
         scene_sync_dirty_transforms(); // Sync all transforms
+        scene_colliders_sync_dirty();
         
         rdpq_attach(display_get(), &depth);
 

@@ -83,7 +83,9 @@ typedef struct {
 
     /** Fired once when an object inside the trigger exits it. */
     TriggerCallback on_trigger_exit;
-} TriggerActorBehavior; // 12 bytes
+
+    uint8_t padding_[4]; // Extra padding to 16 bytes for fast fetching into cache lines.
+} TriggerActorBehavior; // 16 bytes
 
 extern const TriggerActorBehavior g_trigger_behavior_reg[];
 extern const uint16_t G_TRIGGER_BEHAVIOR_COUNT;
@@ -118,7 +120,9 @@ typedef struct {
 
     /** Fired once when an object inside the collider exits it. */
     CollisionCallback on_collision_exit;
-} CollisionActorBehavior; // 12 bytes
+
+    uint8_t padding_[4]; // Extra padding to 16 bytes for fast fetching into cache lines.
+} CollisionActorBehavior; // 16 bytes
 
 extern const CollisionActorBehavior g_collision_behavior_reg[];
 extern const uint16_t G_COLLISION_BEHAVIOR_COUNT;
