@@ -35,7 +35,7 @@ typedef struct {
         };
     } flags; // 1 byte
 
-    render_layer_t layer; // Rendering layer of this object
+    object_layer_t layer; // Rendering layer of this object
     object_tags_t tag; // Tag of this object
 
     // Engine-optimized billboarding mode for objects.
@@ -49,7 +49,7 @@ _Static_assert(sizeof(Object) == 4, "Object must be 4 bytes");
  * Initializes an object in the object pool with set flags, a layer and a tag.
  * @return The index of that object in the object pool.
  */
-uint16_t obj_init(uint8_t flags, render_layer_t layer, object_tags_t tag);
+uint16_t obj_init(uint8_t flags, object_layer_t layer, object_tags_t tag);
 
 /**
  * Sets an object from the object pool as destroyed. Its index in the pool becomes invalid.
@@ -94,7 +94,7 @@ static inline bool obj_should_render(const Object* o) {
 }
 
 /** Checks whether the object's render layer is excluded by the camera's culling mask. */
-static inline bool obj_is_culled(const Object* o, render_layer_t culling_mask) {
+static inline bool obj_is_culled(const Object* o, object_layer_t culling_mask) {
     return !(culling_mask & (1 << o->layer));
 }
 

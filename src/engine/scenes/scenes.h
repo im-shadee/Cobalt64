@@ -7,14 +7,17 @@
 
 #include "actors.h"
 #include "camera.h"
+#include "character_controller.h"
 #include "cobalt_models.h"
 #include "cobalt_sprite.h"
 #include "lights.h"
 #include "object.h"
+#include "rigidbody.h"
 #include "transform.h"
 #include <stdbool.h>
 
-#define COBALT_INVALID_BEHAVIOR_INDEX 0xFFFF
+#define COBALT_INVALID_BEHAVIOR_INDEX16 0xFFFF
+#define COBALT_INVALID_BEHAVIOR_INDEX8 0xFF
 
 /** Holds count data for each component. Used to initialize core component pools. */
 typedef struct {
@@ -27,12 +30,11 @@ typedef struct {
 
     uint16_t sprite_instances_count;
     uint16_t shared_texture_count;
-    
-    uint16_t mesh_collider_count;
-    uint16_t aabb_collider_count;
+
+    uint8_t rb_count;
+    uint8_t cc_count;
     
     uint16_t actor_instances_count;
-    uint16_t trigger_instances_count;
 
     uint8_t camera_count;
     uint8_t light_count;
@@ -54,6 +56,9 @@ extern ModelInstance* scene_model_instances;
 extern MaterialInstance* scene_material_data;
 extern SpriteInstance* scene_sprites;
 extern Texture2D** scene_shared_textures;
+
+extern Rigidbody* scene_rigidbodies;
+extern CharacterController* scene_char_controllers;
 
 extern ActorInstance* scene_actor_instances;
 extern TriggerActorInstance* scene_trigger_instances;

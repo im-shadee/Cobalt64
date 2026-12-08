@@ -2,8 +2,7 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#include "actor_data.h"
-#include "actor_instance.h"
+#include "actors.h"
 #include "scenes.h"
 
 ActorData get_actor_data(const ActorInstance* instance) {

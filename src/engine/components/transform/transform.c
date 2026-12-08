@@ -60,7 +60,7 @@ void transform_set_shear(Transform* tr, const C64Vector3 shear) {
 
 bool transform_is_world_dirty(uint16_t transform_idx) {
     uint16_t curr = transform_idx;
-    while (curr != COBALT_INVALID_BEHAVIOR_INDEX) {
+    while (curr != COBALT_INVALID_BEHAVIOR_INDEX16) {
         const Transform* tr = get_transform(curr);
         if (tr->is_dirty) return true;
         curr = tr->hierarchy_tree.parent_idx;
