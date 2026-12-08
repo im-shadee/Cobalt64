@@ -126,6 +126,10 @@ C64Vector2 c64_vec2_normalize(const C64Vector2 u);
 /** Casts a vec2 to a vec3. Z component is set to 0. */
 static inline C64Vector3 c64_vec2_to_vec3f(const C64Vector2 u) { return (C64Vector3){u.x, u.y, 0}; }
 
+static inline bool c64_vec3_equals(const C64Vector3 u, const C64Vector3 v, const float epsilon) {
+    return fabsf(u.x - v.x) < epsilon && fabsf(u.y - v.y) < epsilon && fabsf(u.z - v.z);
+}
+
 #pragma endregion
 
 #pragma region Quaternions

@@ -46,6 +46,9 @@ MaterialInstance* scene_material_data = NULL;
 SpriteInstance* scene_sprites = NULL;
 Texture2D** scene_shared_textures = NULL;
 
+Rigidbody* scene_rigidbodies = NULL;
+CharacterController* scene_char_controllers = NULL;
+
 ActorInstance* scene_actor_instances = NULL;
 TriggerActorInstance* scene_trigger_instances = NULL;
 uint8_t* scene_actor_data_blob = NULL;
@@ -153,7 +156,7 @@ ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx) {
 
 bool scene_trf_world_dirty(uint16_t transform_idx) {
     // Tree-walk on transform parents until we find one that is dirty
-    while (transform_idx != COBALT_INVALID_BEHAVIOR_INDEX)
+    while (transform_idx != COBALT_INVALID_BEHAVIOR_INDEX16)
     {
         Transform* current = &scene_transforms[transform_idx];
         if (current->is_dirty) return true;

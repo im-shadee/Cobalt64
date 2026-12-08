@@ -36,7 +36,7 @@ void material_draw_override(T3DModel* model, const MaterialInstance* material) {
     uint64_t orig_other_val = 0;
     uint64_t orig_other_mask = 0;
 
-    bool has_tex_override    = (material->override_tex_index != COBALT_INVALID_BEHAVIOR_INDEX);
+    bool has_tex_override    = (material->override_tex_index != COBALT_INVALID_BEHAVIOR_INDEX16);
     bool has_comb_override   = (material->combiner != COBALT_NO_COMB_OVERRIDE);
     bool has_dither_override = (material->dither_mode != COBALT_NO_DITHER_OVERRIDE);
 
@@ -130,7 +130,7 @@ void c64_md_draw_models(uint8_t culling_mask) {
         // Apply fog if enabled and if this model is affected by fog
         if (g_scene_fog.enabled) t3d_fog_set_enabled(md_inst->flags.receive_fog);
 
-        const MaterialInstance* material = (md_inst->material_index != COBALT_INVALID_BEHAVIOR_INDEX)
+        const MaterialInstance* material = (md_inst->material_index != COBALT_INVALID_BEHAVIOR_INDEX16)
             ? &scene_material_data[md_inst->material_index]
             : NULL;
 

@@ -105,10 +105,10 @@ void sprite_configure_rdp(const SpriteInstance* sp, const MaterialInstance* mat,
 }
 
 void sprite_draw(const SpriteInstance* sp, const Object* o, uint16_t obj_idx, const Camera* cam, T3DViewport* vp) {
-    if (sp->material_index == COBALT_INVALID_BEHAVIOR_INDEX) return;
+    if (sp->material_index == COBALT_INVALID_BEHAVIOR_INDEX16) return;
 
     const MaterialInstance* mat = &scene_material_data[sp->material_index];
-    if (mat->override_tex_index == COBALT_INVALID_BEHAVIOR_INDEX) return;
+    if (mat->override_tex_index == COBALT_INVALID_BEHAVIOR_INDEX16) return;
 
     Texture2D* tex = scene_shared_textures[mat->override_tex_index];
     if (!tex) return;
@@ -240,7 +240,7 @@ void c64_spr_draw_sprites(const Camera* cam, T3DViewport* vp) {
     // Re-sort sprite componentes when sort_order has changed (insertion sort)
     if (sprites_sort_dirty) sort_sprites_by_priority(count);
     
-    uint8_t culling_mask = cam ? cam->culling_mask : RENDER_MASK_ALL;
+    uint8_t culling_mask = cam ? cam->culling_mask : C64_OBJ_LAYER_ALL;
     for (uint16_t i = 0; i < count; i++) {
         const SpriteInstance* sp = &scene_sprites[i];
         if (!sp->flags.enabled) continue; // Skip rendering if the sprite component is disabled

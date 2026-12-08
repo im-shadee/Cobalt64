@@ -13,6 +13,10 @@
 #include "object.h"
 #include "scenes.h"
 #include "startup.h"
+
+#include "cobalt_physics_internal.h"
+#include "rigidbody_internal.h"
+
 #include <assert.h>
 #include <libdragon.h>
 #include <stdbool.h>
@@ -21,7 +25,7 @@
 uint64_t last_ticks = 0;
 
 void graphics_start_drawing(const Camera* cam, T3DViewport* vp) {
-    uint8_t culling_mask = cam ? cam->culling_mask : RENDER_MASK_ALL;
+    uint8_t culling_mask = cam ? cam->culling_mask : C64_OBJ_LAYER_ALL;
 
     rdpq_mode_push();
     lights_update_dynamic();
@@ -108,7 +112,6 @@ float time_tick(void) {
 
 void libdragon_setup(void) {
     INIT_DEBUG(); // Initialize debug logging
-    timer_init();
     
     dfs_init(DFS_DEFAULT_LOCATION); // Initialize the filesystem (allows to read files bundled into the ROM)
     display_init(
@@ -154,6 +157,16 @@ void engine_run(void) {
     surface_t depth = surface_alloc(FMT_RGBA16, display_get_width(), display_get_height()); // Allocate Z-buffer in memory
     T3DViewport viewport = t3d_viewport_create();
 
+    // Compute fixed dt once from runtime config, with a fallback to 30 Hz
+    const float fixed_dt = g_cobalt_conf.target_fps > 0
+        ? 1.0f / (float)g_cobalt_conf.target_fps
+        : 0.033333335f;
+    c64_phys_set_fixed_dt(fixed_dt);
+
+    // Reset timer right before entering the loop so boot and setup time doesn't spike frame 1 dt
+    float fixed_accumulator = 0.0f;
+    time_init();
+
     // Update pass
     while (1) {
         float delta_time = time_tick(); // Compute delta time for this frame
@@ -161,6 +174,14 @@ void engine_run(void) {
 
         joypad_poll(); // Poll for inputs first
         actors_update(delta_time); // Update actors
+
+        // Fixed rate physics step
+        fixed_accumulator += delta_time;
+        while (fixed_accumulator >= fixed_dt) {
+            c64_rb_update(fixed_dt);
+            fixed_accumulator -= fixed_dt;
+        }
+
         scene_sync_dirty_transforms(); // Sync all transforms
         
         rdpq_attach(display_get(), &depth);
