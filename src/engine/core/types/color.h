@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#ifndef COLOR_H
-#define COLOR_H
+#ifndef COBALT64_COLOR_H
+#define COBALT64_COLOR_H
 
 #include <stdint.h>
 #include <libdragon.h>
@@ -44,4 +44,4 @@ typedef union {
 #define COLOR_BLACK ((Color8){.color = {0, 0, 0, 255}})
 #define COLOR_TRANSPARENT ((Color8){.color = {0, 0, 0, 0}})
 
-#endif // COLOR_H
+#endif // COBALT64_COLOR_H

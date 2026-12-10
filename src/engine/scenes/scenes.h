@@ -101,4 +101,4 @@ void scene_colliders_sync_dirty(void); // TODO: Move to internals
 
 #pragma endregion
 
-#endif // SCENES_H
+#endif // COBALT64_SCENES_H

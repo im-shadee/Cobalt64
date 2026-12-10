@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#ifndef INPUTS_H
-#define INPUTS_H
+#ifndef COBALT64_INPUTS_H
+#define COBALT64_INPUTS_H
 
 #include <stdbool.h>
 #include "cobalt_math.h"
@@ -51,4 +51,4 @@ bool inputs_held(input_button_t btn, joypad_port_t port);
  */
 C64Vector2 inputs_read_joystick(joypad_port_t port);
 
-#endif // INPUTS_H
+#endif // COBALT64_INPUTS_H
