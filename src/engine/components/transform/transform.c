@@ -4,7 +4,6 @@
  */
 #include "cobalt_math.h"
 #include "transform.h"
-#include "scenes.h"
 #include <assert.h>
 #include <stdbool.h>
 
@@ -56,14 +55,4 @@ void transform_set_shear(Transform* tr, const C64Vector3 shear) {
 
     // Mark the render matrix as dirty so it rebuilds with the new shearing next rendering pass
     tr->is_dirty = true;
-}
-
-bool transform_is_world_dirty(uint16_t transform_idx) {
-    uint16_t curr = transform_idx;
-    while (curr != COBALT_INVALID_BEHAVIOR_INDEX16) {
-        const Transform* tr = get_transform(curr);
-        if (tr->is_dirty) return true;
-        curr = tr->hierarchy_tree.parent_idx;
-    }
-    return false;
 }

@@ -16,6 +16,8 @@
 #include "memory.h"
 #include "scenes.h"
 #include "transform.h"
+#include "cobalt_math.h"
+#include "cobalt_collider_internal.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -48,6 +50,8 @@ Texture2D** scene_shared_textures = NULL;
 
 Rigidbody* scene_rigidbodies = NULL;
 CharacterController* scene_char_controllers = NULL;
+
+Collider* scene_colliders = NULL;
 
 ActorInstance* scene_actor_instances = NULL;
 TriggerActorInstance* scene_trigger_instances = NULL;
@@ -152,9 +156,29 @@ ActorInstance* find_actor_instance_by_idx(uint16_t obj_idx) {
 
 #pragma endregion
 
+#pragma region Collider Helpers
+
+void scene_colliders_sync_dirty(void) {
+    for (int i = 0; i < g_scene_header.collider_count; i++) {
+        // Skip collider bounds and matrix updates if the collider is disabled
+        Collider* col = &scene_colliders[i];
+        if (!col->flags.enabled) continue;
+
+        uint16_t obj_idx = col->obj_idx;
+        Transform* tr = get_transform_from_object(obj_idx);
+
+        // Also skip if the object is static (no transform) or has not moved
+        if (!tr || !tr->update_matrix) continue;
+
+        c64_collider_update_aabb(col, tr);
+    }
+}
+
+#pragma endregion
+
 #pragma region Transform Helpers
 
-bool scene_trf_world_dirty(uint16_t transform_idx) {
+bool scene_tr_world_dirty(uint16_t transform_idx) {
     // Tree-walk on transform parents until we find one that is dirty
     while (transform_idx != COBALT_INVALID_BEHAVIOR_INDEX16)
     {
@@ -168,7 +192,7 @@ bool scene_trf_world_dirty(uint16_t transform_idx) {
 void scene_sync_dirty_transforms(void) {
     // Propagate local [is_dirty] flags (including ancestors) into persistent [update_matrix] flags
     for (int i = 0; i < g_scene_header.transform_count; i++) {
-        if (transform_is_world_dirty(i)) scene_transforms[i].update_matrix = true;
+        if (scene_tr_world_dirty(i)) scene_transforms[i].update_matrix = true;
     }
 
     // Clear all frame-scoped [is_dirty] triggers
@@ -180,18 +204,22 @@ void scene_sync_dirty_transforms(void) {
 Transform* get_transform_from_object(uint16_t obj_idx) {
     // NOTE: dynamic object indexes are offset by the number of static objects compared to the transform pool
     const uint16_t baked_obj_count = g_scene_header.object_count - g_scene_header.transform_count;
-    assert(obj_idx >= baked_obj_count && obj_idx < g_scene_header.object_count);
-    return &scene_transforms[obj_idx - baked_obj_count];
+    return obj_idx < baked_obj_count || obj_idx >= g_scene_header.object_count
+        ? NULL // Static object (no transform) or invalid index
+        : &scene_transforms[obj_idx - baked_obj_count];
 }
 
 Transform* get_transform(uint16_t transform_idx) {
-    return &scene_transforms[transform_idx];
+    return transform_idx >= g_scene_header.transform_count
+        ? NULL
+        : &scene_transforms[transform_idx];
 }
 
 uint16_t get_object_idx_from_transform(uint16_t transform_idx) {
     const uint16_t baked_obj_count = g_scene_header.object_count - g_scene_header.transform_count;
-    assert(transform_idx < g_scene_header.transform_count);
-    return transform_idx + baked_obj_count;
+    return transform_idx >= g_scene_header.transform_count
+        ? COBALT_INVALID_BEHAVIOR_INDEX16 
+        : transform_idx + baked_obj_count;
 }
 
 #pragma endregion

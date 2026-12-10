@@ -1,5 +1,6 @@
 #include "actors.h"
 #include "config_data.h"
+#include "cobalt_collider_internal.h"
 #include <libdragon.h>
 
 // Default engine boot configuration (matches config_data.h)
@@ -13,4 +14,12 @@ const CobaltEngineConfig g_cobalt_conf = {
 
 // Empty actor behavior registry until game behaviors are registered
 const ActorBehavior g_actor_behavior_reg[] = { 0 };
-const uint16_t G_ACTOR_BEHAVIOR_COUNT = 0; // Match the exact type declared in actors.h
+const uint16_t G_ACTOR_BEHAVIOR_COUNT = 0;
+
+const TriggerActorBehavior g_trigger_behavior_reg[] = { 0 };
+const uint16_t G_TRIGGER_BEHAVIOR_COUNT = 0;
+
+const CollisionActorBehavior g_collision_behavior_reg[] = { 0 };
+const uint16_t G_COLLISION_BEHAVIOR_COUNT = 0;
+
+const ColliderMeshAsset g_collider_mesh_reg[] = { 0 };

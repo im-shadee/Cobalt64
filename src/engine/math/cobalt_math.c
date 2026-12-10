@@ -161,26 +161,24 @@ void mtx_apply_billboard(T3DMat4* world, billboard_flags_t mode, C64Vector3 scal
     world->m[2][3] = 0.0f;
 }
 
-void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx, billboard_flags_t billboard_mode) {
-    T3DMat4 world;
-    const Transform* tr = get_transform(transform_idx);
+void mtx_build_world(T3DMat4* out_world, uint16_t obj_idx, billboard_flags_t billboard_mode) {
+    Transform* tr = get_transform_from_object(obj_idx);
     uint16_t parent_idx = tr->hierarchy_tree.parent_idx;
     
     // Fast path for unparented billboards (skips quaternion->matrix & scale sqrtfs)
     if (billboard_mode != BILLBOARD_NONE && parent_idx == COBALT_INVALID_BEHAVIOR_INDEX16) {
-        world = (T3DMat4){.m = {
+        *out_world = (T3DMat4){.m = {
             {tr->scale.x, 0.0f, 0.0f, 0.0f},
             {0.0f, tr->scale.y, 0.0f, 0.0f},
             {0.0f, 0.0f, tr->scale.z, 0.0f},
             {tr->position.x, tr->position.y, tr->position.z, 1.0f}
         }};
 
-        mtx_apply_billboard(&world, billboard_mode, tr->scale);
-        t3d_mat4_to_fixed(mtx, &world);
+        mtx_apply_billboard(out_world, billboard_mode, tr->scale);
         return;
     }
 
-    mtx_build_trs(&world, tr->position, tr->rotation, tr->scale, tr->shear);
+    mtx_build_trs(out_world, tr->position, tr->rotation, tr->scale, tr->shear);
 
     while (parent_idx != COBALT_INVALID_BEHAVIOR_INDEX16) {
         T3DMat4 parent_local, tmp;
@@ -188,21 +186,25 @@ void mtx_update(T3DMat4FP* mtx, uint16_t transform_idx, billboard_flags_t billbo
         mtx_build_trs(&parent_local, p_tr->position, p_tr->rotation, p_tr->scale, p_tr->shear);
 
         // Write into `tmp` first so `t3d_mat4_mul` never reads and writes `world` simultaneously
-        t3d_mat4_mul(&tmp, &world, &parent_local);
-        world = tmp;
+        t3d_mat4_mul(&tmp, out_world, &parent_local);
+        *out_world = tmp;
 
         parent_idx = p_tr->hierarchy_tree.parent_idx;
     }
 
     if (billboard_mode != BILLBOARD_NONE) {
-        C64Vector3 r0 = {{ world.m[0][0], world.m[0][1], world.m[0][2] }};
-        C64Vector3 r1 = {{ world.m[1][0], world.m[1][1], world.m[1][2] }};
-        C64Vector3 r2 = {{ world.m[2][0], world.m[2][1], world.m[2][2] }};
+        C64Vector3 r0 = {{ out_world->m[0][0], out_world->m[0][1], out_world->m[0][2] }};
+        C64Vector3 r1 = {{ out_world->m[1][0], out_world->m[1][1], out_world->m[1][2] }};
+        C64Vector3 r2 = {{ out_world->m[2][0], out_world->m[2][1], out_world->m[2][2] }};
         C64Vector3 world_scale = {{ t3d_vec3_len(&r0), t3d_vec3_len(&r1), t3d_vec3_len(&r2) }};
 
-        mtx_apply_billboard(&world, billboard_mode, world_scale);
-    }
+        mtx_apply_billboard(out_world, billboard_mode, world_scale);
+    }    
+}
 
+void mtx_update(T3DMat4FP* mtx, uint16_t obj_idx, billboard_flags_t billboard_mode) {
+    T3DMat4 world;
+    mtx_build_world(&world, obj_idx, billboard_mode);
     t3d_mat4_to_fixed(mtx, &world);
 }
 
