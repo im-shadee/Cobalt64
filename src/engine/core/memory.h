@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#ifndef __COBALT64_MEMORY_H__
-#define __COBALT64_MEMORY_H__
+#ifndef COBALT64_MEMORY_H
+#define COBALT64_MEMORY_H
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -25,4 +25,4 @@ void* engine_mem_scene_alloc(uint32_t size);
 /** Resets the scene pool. Does not reset the persistent actors pool. */
 void engine_mem_reset_scene(void);
 
-#endif // __COBALT64_MEMORY_H__
+#endif // COBALT64_MEMORY_H

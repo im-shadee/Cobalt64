@@ -119,12 +119,13 @@ void libdragon_setup(void) {
             .height = g_cobalt_conf.res_height, 
             .width = g_cobalt_conf.res_width, 
             .interlaced = ((g_cobalt_conf.res_height) > 288) ? INTERLACE_HALF : INTERLACE_OFF,
-        }, 
+        },
         DEPTH_16_BPP, 
         g_cobalt_conf.fb_count, // Framebuffers
         GAMMA_NONE, 
         FILTERS_RESAMPLE
     );
+    display_set_fps_limit(g_cobalt_conf.target_fps); // Cap the FPS to the user-defined number
 
     rdpq_init();
     rdpq_mode_dithering(g_cobalt_conf.dither_mode);
@@ -140,7 +141,7 @@ void engine_init(void) {
         // Handle out-of-memory error (e.g., if user requested 8MB on a 4MB console)
         assertf(false, "Out of memory during engine boot!");
     }
-
+    
     init_trig_table(); // Initialize trig.h sine table
     DBG_OVERLAY_INIT(); // Debug components
     scene_init(); // Initialize scene header
@@ -173,11 +174,15 @@ void engine_run(void) {
 
     // Update pass
     while (1) {
+        dbg_time_begin(C64_DBG_STAGE_FRAME); // Start timing the total frame time
+
+        dbg_time_begin(C64_DBG_STAGE_CPU_UPDT);
         float delta_time = time_tick(); // Compute delta time for this frame
         if (delta_time > 0.1f) delta_time = 0.1f; // Avoid massive dt spikes if the engine hitches
 
         joypad_poll(); // Poll for inputs first
         actors_update(delta_time); // Update actors
+        dbg_time_end(C64_DBG_STAGE_CPU_UPDT);
 
         // Fixed rate physics step
         fixed_accumulator += delta_time;
@@ -186,13 +191,14 @@ void engine_run(void) {
             fixed_accumulator -= fixed_dt;
         }
 
-        scene_sync_dirty_transforms(); // Sync all transforms
-        scene_colliders_sync_dirty();
-        
         rdpq_attach(display_get(), &depth);
 
         t3d_frame_start(); // Start rendering a new frame
         t3d_viewport_attach(&viewport);
+
+        dbg_time_begin(C64_DBG_STAGE_CPU_UPDT);
+        scene_sync_dirty_transforms(); // Sync all transforms
+        scene_colliders_sync_dirty();
 
         // Update camera and clear buffers according to camera flags
         Camera* cam_main = camera_get_main();
@@ -204,14 +210,21 @@ void engine_run(void) {
             t3d_screen_clear_color(RGBA32(0x20, 0x30, 0x60, 0xFF));
             t3d_screen_clear_depth();
         }
+        dbg_time_end(C64_DBG_STAGE_CPU_UPDT);
         
+        dbg_time_begin(C64_DBG_STAGE_CPU_DRAW_CMD);
         graphics_start_drawing(cam_main, &viewport);
+        dbg_time_end(C64_DBG_STAGE_CPU_DRAW_CMD);
+
         DBG_DRAW(); // Draw debug overlay in debug builds if enabled
         rdpq_detach_show();
 
+        dbg_time_begin(C64_DBG_STAGE_CPU_UPDT);
         // Destroy pass (TODO)
         actors_on_destroy();
+        dbg_time_end(C64_DBG_STAGE_CPU_UPDT);
 
+        dbg_time_end(C64_DBG_STAGE_FRAME); // Stop ticking the total frame time
         DBG_FRAME_END(); // Mark the frame as ended for the profiler
     }
 }

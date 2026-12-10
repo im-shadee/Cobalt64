@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Shadee
  * SPDX-License-Identifier: BSD-3-Clause
  */
-#ifndef LAYERS_H
-#define LAYERS_H
+#ifndef COBALT64_LAYERS_H
+#define COBALT64_LAYERS_H
 
 typedef enum __attribute__((packed)) {
     C64_OBJ_LAYER_NONE = 0,
@@ -34,4 +34,4 @@ typedef enum __attribute__((packed)) {
     C64_LIGHT_LAYER_ALL = 0xFF
 } light_layer_t;
 
-#endif // LAYERS_H
+#endif // COBALT64_LAYERS_H

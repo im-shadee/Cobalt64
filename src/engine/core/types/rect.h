@@ -31,4 +31,4 @@ typedef union {
     } bounds;
 } Rect; // 8 bytes
 
-#endif // RECT_H
+#endif // COBALT64_RECT_H

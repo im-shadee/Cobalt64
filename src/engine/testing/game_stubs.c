@@ -1,16 +1,20 @@
 #include "actors.h"
 #include "config_data.h"
+#include "cobalt_debug.h"
 #include "cobalt_collider_internal.h"
 #include <libdragon.h>
 
-// Default engine boot configuration (matches config_data.h)
+// Default engine boot configuration
 const CobaltEngineConfig g_cobalt_conf = {
-    .res_width   = 320,
-    .res_height  = 240,
-    .fb_count    = 3,
+    .res_width = 320,
+    .res_height = 240,
+    .fb_count = 3,
+    .target_fps = 60,
+    .target_mem_bytes = 4194304,
     .dither_mode = DITHER_SQUARE_SQUARE,
-    // Add any other required fields from CobaltConfig here
 };
+
+const dbg_stats_t g_displayed_stats = C64_DBG_SHOW_ALL;
 
 // Empty actor behavior registry until game behaviors are registered
 const ActorBehavior g_actor_behavior_reg[] = { 0 };
