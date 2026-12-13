@@ -10,8 +10,11 @@
 #include "cobalt_config_data.h"
 
 #define COBALT_MAX_MIXER_CHANNELS 32
-#define COBALT_EMPTY_CHANNEL_SLOT 0xFFFF
+#define COBALT_EMPTY_CHANNEL_SLOT 0
 #define COBALT_INVALID_CHANNEL 0xFF
+
+#define COBALT_RING_BUFFER_COUNT 4
+#define COBALT_CHANNEL_MAX_BITS 16
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,7 +54,6 @@ typedef struct {
     audio_type_t type; // Whether this clip is an SFX or music.
     uint8_t channel_count; // The number of channels this clip uses. Channels are assigned consecutively.
     uint8_t audio_pool_index; // The index to `AudioClip::format`'s audio pool.
-    mix
 } AudioClip; // 6 bytes
 
 typedef struct {

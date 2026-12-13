@@ -5,6 +5,9 @@
 #ifndef COBALT64_AUDIO_INTERNAL_H
 #define COBALT64_AUDIO_INTERNAL_H
 
-void audio_init(void);
+#include "cobalt_camera.h"
+
+void c64_audio_init(void);
+void c64_audiosource_update(const ActiveCameraState* cam_state);
 
 #endif // COBALT64_AUDIO_INTERNAL_H
