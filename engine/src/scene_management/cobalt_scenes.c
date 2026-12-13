@@ -59,6 +59,10 @@ ActorInstance* scene_actor_instances = NULL;
 TriggerActorInstance* scene_trigger_instances = NULL;
 uint8_t* scene_actor_data_blob = NULL;
 
+wav64_t** scene_wavs = NULL;
+xm64player_t** scene_xms = NULL;
+ym64player_t** scene_yms = NULL;
+
 #pragma region Scene Loading
 
 bool try_parse_scene_data(FILE* container) {

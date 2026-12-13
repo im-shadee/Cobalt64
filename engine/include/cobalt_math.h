@@ -13,6 +13,40 @@
 #define COBALT_FP16_TO_FLOAT 0.000015258789f
 #define COBALT_FP10_2_TO_FLOAT 0.25f
 
+#pragma region Global
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Clamps `x` between `min` and `max`. Assumes `min` <= `max`. */
+static inline float clampf(float x, float min, float max) {
+    const float t = x < min ? min : x;
+    return t > max ? max : t;
+}
+
+/** Clamps `x` between 0 and 1. */
+static inline float clampf01(float x) {
+    return clampf(x, 0.0f, 1.0f);
+}
+
+/** Linerarly interpolates between `a` and `b` by `t`. */
+static inline float lerpf(float a, float b, float t) {
+    return a + (b - a) * t;
+}
+
+/** Returns the normalized position ([0,1]) of `x` between `a` and `b`. */
+static inline float inv_lerpf(float a, float b, float x) {
+    // Avoid division by 0 if a and b are the same
+    return a == b ? 0.0f : clampf01((x - a) / (b - a));
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#pragma endregion
+
 #pragma region Trigonometry
 
 #define COBALT_PI 3.14159265f

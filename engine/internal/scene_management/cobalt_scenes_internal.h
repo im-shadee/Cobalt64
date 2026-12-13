@@ -6,6 +6,7 @@
 #define COBALT64_SCENES_INTERNAL_H
 
 #include "cobalt_actors.h"
+#include "cobalt_audio.h"
 #include "cobalt_camera.h"
 #include "cobalt_character_controller.h"
 #include "cobalt_model.h"
@@ -16,6 +17,7 @@
 #include "cobalt_rigidbody.h"
 #include "cobalt_transform.h"
 #include <stdbool.h>
+#include <libdragon.h>
 
 /** Holds count data for each component. Used to initialize core component pools. */
 typedef struct {
@@ -35,6 +37,8 @@ typedef struct {
     uint16_t collider_count;
     
     uint16_t actor_instances_count;
+
+    uint16_t audiosources_count;
 
     uint8_t camera_count;
     uint8_t light_count;
@@ -65,6 +69,12 @@ extern Collider* scene_colliders;
 extern ActorInstance* scene_actor_instances;
 extern TriggerActorInstance* scene_trigger_instances;
 extern uint8_t* scene_actor_data_blob;
+
+extern wav64_t* scene_wavs;
+extern xm64player_t* scene_xms;
+extern ym64player_t* scene_yms;
+
+extern AudioSource* scene_audio_sources;
 
 bool scene_init(void);
 bool scene_try_load(const uint16_t index);
