@@ -12,12 +12,12 @@
 #include "cobalt_scenes_internal.h"
 
 /**
- * Bitset indexed by channels (bit i = channel i).
- * Each channel contains either true if occupied, false if free.
+ * Array indexed by channels (bit i = channel i).
+ * Each channel contains the priority of the source playing, or COBALT_EMPTY_CHANNEL_SLOT if empty.
  * 
- * All slots are 0 at initialization.
+ * All slots are set to COBALT_EMPTY_CHANNEL_SLOT at initialization.
  */
-static uint32_t s_occupied_channels = 0;
+static int8_t s_channel_owners[COBALT_MAX_MIXER_CHANNELS];
 static audio_output_t s_output_mode = C64_AUDIO_OUTPUT_STEREO;
 static float s_master_volume = 1.0f;
 static float s_music_volume = 1.0f;
@@ -29,17 +29,12 @@ static void free_source_channels(AudioSource* source) {
     // Ensure the playing channel is valid (e.g. the channel hasn't already been cleared)
     if (source->playing_channel == COBALT_INVALID_CHANNEL) return;
 
-    // Build the contiguous mask of channel_count bits
-    uint32_t mask = source->clip.channel_count == COBALT_MAX_MIXER_CHANNELS 
-        ? 0xFFFFFFFFu 
-        : (1u << source->clip.channel_count) - 1u;
+    // Ensure bounds don't go past the mixer channel count
+    const uint8_t clamped_end_channel = fminf(source->playing_channel + source->clip.channel_count, COBALT_MAX_MIXER_CHANNELS);
+    for (uint8_t i = source->playing_channel; i < clamped_end_channel; i++) {
+        s_channel_owners[i] = COBALT_EMPTY_CHANNEL_SLOT;
+    }
 
-    // Offset the mask to start at the index of the allocated channel set
-    mask <<= source->playing_channel;
-
-    // Set all channels free at once
-    s_occupied_channels &= ~mask;
-    
     // Invalidate the playing channel
     source->playing_channel = COBALT_INVALID_CHANNEL;
 }
@@ -51,50 +46,24 @@ static void free_source_channels(AudioSource* source) {
  * @returns true if the function was able to allocate `channel_count` consecutive channel for the audio, false otherwise.
  */
 static bool try_allocate_channels(AudioSource* source) {
-    // Guard against 0
-    if (source->clip.channel_count == 0) return false;
+    bool channel_count_oob = source->clip.channel_count < COBALT_MIN_MIXER_CHANNELS
+        || source->clip.channel_count > COBALT_MAX_MIXER_CHANNELS;
 
-    // Calculate bounds
-    uint8_t start_ch = source->clip.type == C64_SND_TYPE_MUS ? 0 : g_cobalt_conf.music_channel_count;
-    const uint8_t end_ch = source->clip.type == C64_SND_TYPE_MUS 
-        ? g_cobalt_conf.music_channel_count
-        : start_ch + g_cobalt_conf.sfx_channel_count;
+    // Cannot allocate if the audio requires an invalid amount of channels
+    if (channel_count_oob) return false;
 
-    // Cannot allocate if the channel count goes past the end channel
-    if (start_ch + source->clip.channel_count > end_ch) return false;
-
-    // Build a contiguous mask of channel_count bits
-    const uint32_t mask = source->clip.channel_count == COBALT_MAX_MIXER_CHANNELS 
-        ? 0xFFFFFFFFu 
-        : (1u << source->clip.channel_count) - 1u;
-    
-    // Shift the mask by 1 each time until we find all free channels
-    for (uint8_t ch = start_ch; ch < end_ch - source->clip.channel_count + 1; ch++) {
-        const uint32_t shifted = mask << ch;
-
-        // If 0 (all bits free), mark them as occupied and return true
-        if (!(s_occupied_channels & shifted)) {
-            s_occupied_channels |= shifted;
-            source->playing_channel = ch;
-            return true;
-        }
+    // Find the first free slot
+    uint8_t i;
+    for (i = 0; i < COBALT_MAX_MIXER_CHANNELS; i++) {
+        // TODO
     }
 
-    // If we didn't find anything, try searching for channels occupied by lower priority sources to stop and claim
-    for (uint16_t i; i < g_scene_header.audiosources_count; i++) {
-        if ()
-    }
     return false; // No free slot, even with priority checking
 }
 
 static inline void set_channel_limits(void) {
-    uint8_t i = 0;
-    for (i; i < g_cobalt_conf.music_channel_count; i++) {
-        mixer_ch_set_limits(i, COBALT_CHANNEL_MAX_BITS, g_cobalt_conf.music_frequency, 0);
-    }
-
-    for (i; i < g_cobalt_conf.sfx_channel_count; i++) {
-        mixer_ch_set_limits(i, COBALT_CHANNEL_MAX_BITS, g_cobalt_conf.sfx_frequency, 0);
+    for (uint8_t i = 0; i < g_cobalt_conf.channel_count; i++) {
+        mixer_ch_set_limits(i, COBALT_CHANNEL_MAX_BITS, g_cobalt_conf.channels_max_frequency, 0);
     }
 }
 
@@ -104,26 +73,25 @@ void c64_audio_init(void) {
     // Initialize the n64 audio interface with the user-set output frequency
     audio_init(g_cobalt_conf.output_sample_rate, COBALT_RING_BUFFER_COUNT);
 
-    // Initialize the mixer with the total count of channels (music + sfx) 
-    mixer_init(g_cobalt_conf.music_channel_count + g_cobalt_conf.sfx_channel_count);
+    // Initialize the mixer with the total count of channels
+    mixer_init(g_cobalt_conf.channel_count);
 
     // Set mixer channel limits for music and sfx channels
     set_channel_limits();
 
     // Set output mode to stereo by default and set all channel slots to empty value
     s_output_mode = C64_AUDIO_OUTPUT_STEREO;
-    s_occupied_channels = 0;
+    s_channel_owners = 0;
 }
 
 // Call in scene load
 void c64_audio_reset(void) {
-    s_occupied_channels = 0;
+    s_channel_owners = 0;
 }
 
 void c64_audiosource_update(const ActiveCameraState* cam_state) {
     // Precompute to avoid conversions inside the loop for every component
-    const float max_mus_freq_f = (float)g_cobalt_conf.music_frequency;
-    const float max_sfx_freq_f = (float)g_cobalt_conf.sfx_frequency;
+    const float max_freq_f = (float)g_cobalt_conf.channels_max_frequency;
 
     for (int i = 0; i < g_scene_header.audiosources_count; i++) {
         AudioSource* source = &scene_audio_sources[i];
@@ -164,9 +132,8 @@ void c64_audiosource_update(const ActiveCameraState* cam_state) {
                 }
 
                 // Apply final pitch, clamped to the channel's max channel
-                const float max_channel_freq_f = (source->clip.type == C64_SND_TYPE_MUS) ? max_mus_freq_f : max_sfx_freq_f;
                 const float pitch_unclamped = (float)source->clip.base_freq * source->pitch;
-                const float clamped_pitch = clampf(pitch_unclamped, 0.0f, max_channel_freq_f);
+                const float clamped_pitch = clampf(pitch_unclamped, 0.0f, max_freq_f);
 
                 mixer_ch_set_freq(ch, clamped_pitch);
 
@@ -357,7 +324,7 @@ void audiosource_pause(AudioSource* source) {
         }
     }
 
-    // Remove the source from s_occupied_channels. Free clip.channel_count channels from the stored one
+    // Remove the source from s_channel_owners. Free clip.channel_count channels from the stored one
     free_source_channels(source);
     source->state_ = C64_AUDIO_SOURCE_PAUSED;
 }
@@ -387,7 +354,7 @@ void audiosource_stop(AudioSource* source) {
         }
     }
 
-    // Remove the source from s_occupied_channels. Free clip.channel_count channels from the stored one
+    // Remove the source from s_channel_owners. Free clip.channel_count channels from the stored one
     free_source_channels(source);
     source->state_ = C64_AUDIO_SOURCE_STOPPED;
 }

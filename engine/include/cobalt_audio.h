@@ -10,7 +10,8 @@
 #include "cobalt_config_data.h"
 
 #define COBALT_MAX_MIXER_CHANNELS 32
-#define COBALT_EMPTY_CHANNEL_SLOT 0
+#define COBALT_MIN_MIXER_CHANNELS 1
+#define COBALT_EMPTY_CHANNEL_SLOT 0x7F
 #define COBALT_INVALID_CHANNEL 0xFF
 
 #define COBALT_RING_BUFFER_COUNT 4
@@ -102,7 +103,7 @@ typedef struct {
     } flags;
     
     /** 
-     * Priority (-128...127) of the audio to play. 
+     * Priority (-128...126) of the audio to play. 
      * If the sound pool is full, audio with lower priority values replace playing clips.
      */
     int8_t priority;
